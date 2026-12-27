@@ -32,6 +32,7 @@
     <ClCompile Include="..\src\core\important.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\parts.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\debloat.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\core\laptop.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui.cpp"><Filter>ImGui</Filter></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui_draw.cpp"><Filter>ImGui</Filter></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui_tables.cpp"><Filter>ImGui</Filter></ClCompile>
@@ -52,6 +53,7 @@
     <ClInclude Include="..\src\core\important.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\parts.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\debloat.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\core\laptop.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\third_party\imgui\imgui.h"><Filter>ImGui</Filter></ClInclude>
     <ClInclude Include="..\third_party\imgui\imconfig.h"><Filter>ImGui</Filter></ClInclude>
     <ClInclude Include="..\third_party\imgui\imgui_internal.h"><Filter>ImGui</Filter></ClInclude>

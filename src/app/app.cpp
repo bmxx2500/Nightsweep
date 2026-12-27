@@ -16,6 +16,7 @@ void App::Init(HWND h) {
     tweaks = Tweaks();
     drives = Drives();
     rig = ThisPc();
+    gameMode = rig.laptop && GameModeOn();
     Sample();
     std::fill(std::begin(mem), std::end(mem), mem[59]);
 }
@@ -157,6 +158,8 @@ static void TitleButtons(App& a, float W) {
 
 void App::Draw() {
     std::lock_guard l(m);
+    static bool awake = false;
+    if (awake != gameMode) KeepAwake(awake = gameMode);
     auto* vp = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(vp->Pos);
     ImGui::SetNextWindowSize(vp->Size);

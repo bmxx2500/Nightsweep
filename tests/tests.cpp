@@ -5,6 +5,7 @@
 #include "games.h"
 #include "history.h"
 #include "important.h"
+#include "laptop.h"
 #include "parts.h"
 #include "startup.h"
 #include "storage.h"
@@ -541,6 +542,56 @@ int wmain(int argc, wchar_t** argv) {
             OK("puts " + t.id + " back", PutBack(tw) && t.get() == was && Changed(tw) == 0);
         }
     OK("tried three settings", tried == 3);
+    // Windows hands back what was asked for before, so this shows the request really registered
+    KeepAwake(true);
+    auto asked = SetThreadExecutionState(ES_CONTINUOUS);
+    OK("keeps the screen and PC awake", (asked & ES_SYSTEM_REQUIRED) && (asked & ES_DISPLAY_REQUIRED));
+    KeepAwake(true);
+    KeepAwake(false);
+    OK("lets them sleep again", !(SetThreadExecutionState(ES_CONTINUOUS) & (ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)));
+
+    // Laptop game mode: picks the game itself, and puts back exactly what was there
+    OK("changes one graphics setting and keeps the rest",
+       WithField(L"A=1;GpuPreference=1;B=2;", L"GpuPreference", L"2") == L"A=1;B=2;GpuPreference=2;" &&
+           WithField(L"", L"GpuPreference", L"2") == L"GpuPreference=2;");
+    for (auto* n : {"Game/bin/game.exe", "Game/launcher.exe", "Game/_redist/vc.exe", "Game/CrashReporter.exe",
+                    "Game/unins000.exe", "Game/EasyAntiCheat/eac.exe"})
+        Put(T / n, std::string(200'000, 'x'));
+    Put(T / "Game/tiny.exe", "x");
+    auto exes = GameExes((T / "Game").wstring(), st);
+    OK("finds the game and not its helpers", exes.size() == 2);
+    const std::wstring gfx = L"Software\\Microsoft\\DirectX\\UserGpuPreferences";
+    auto pref = [&](const wchar_t* n) { return RegText(HKEY_CURRENT_USER, gfx, n).value_or(L"none"); };
+    auto text = [&](const wchar_t* n, const std::wstring& v) {
+        RegSetKeyValueW(HKEY_CURRENT_USER, gfx.c_str(), n, REG_SZ, v.c_str(), DWORD(v.size() + 1) * 2);
+    };
+    text(L"mine.exe", L"GpuPreference=1;AutoHDREnable=1;");
+    text(L"already.exe", L"GpuPreference=2;");
+    text(L"DirectXUserGlobalSettings", L"SwapEffectUpgradeEnable=0;VRROptimizeEnable=1;");
+    std::vector<Tweak> some;  // without the power plan, which is a real setting even here
+    for (auto& t : Tweaks())
+        if (t.id == "gamemode" || t.id == "dvr") some.push_back(t);
+    Tweak power;  // a stand-in for it
+    static bool plan = false;
+    power.id = "power";
+    power.get = [] { return plan; };
+    power.set = [](bool on) {
+        plan = on;
+        return true;
+    };
+    some.push_back(power);
+    SetRegDword(HKEY_CURRENT_USER, L"Software\\Microsoft\\GameBar", L"AutoGameModeEnabled", 1);
+    OK("game mode starts", !GameModeOn() && GameModeStart(some) && GameModeOn() && plan && some[1].get());
+    for (auto* n : {L"new.exe", L"mine.exe", L"already.exe"}) OK("uses the fast graphics chip", UseFastGraphics(n));
+    UseFastGraphics(L"mine.exe");  // twice, to be sure the first value is the one remembered
+    OK("sets each game", pref(L"new.exe") == L"GpuPreference=2;" &&
+                             pref(L"mine.exe") == L"AutoHDREnable=1;GpuPreference=2;" && FastGraphicsCount() == 2);
+    OK("sets windowed games", pref(L"DirectXUserGlobalSettings") == L"VRROptimizeEnable=1;SwapEffectUpgradeEnable=1;");
+    OK("game mode stops and puts everything back",
+       GameModeStop(some) && !GameModeOn() && !plan && some[0].get() && !some[1].get() && pref(L"new.exe") == L"none" &&
+           pref(L"mine.exe") == L"GpuPreference=1;AutoHDREnable=1;" && pref(L"already.exe") == L"GpuPreference=2;" &&
+           pref(L"DirectXUserGlobalSettings") == L"SwapEffectUpgradeEnable=0;VRROptimizeEnable=1;" &&
+           FastGraphicsCount() == 0);
     const wchar_t* run = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
     for (auto n : {L"Dummy App", L"SecurityHealth"}) RegSetKeyValueW(HKEY_CURRENT_USER, run, n, REG_SZ, L"x.exe", 12);
     auto find = [] {

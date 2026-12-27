@@ -227,6 +227,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             if (argv[i + 1][0] == L'1') AskRemove(app);
             if (argv[i + 1][0] == L'3') AskRemoveEdge(app);
         }
+        if (a == L"--gamemode") app.gameMode = argv[i + 1][0] == L'1';  // only how it looks
+        if (a == L"--desktop") app.rig.laptop = false;
         if (a == L"--log") app.history = History(argv[i + 1]);
         if (a == L"--tab") app.tab = _wtoi(argv[i + 1]);
         if (a == L"--scan" && argv[i + 1][0] == L'1') app.ScanAll();

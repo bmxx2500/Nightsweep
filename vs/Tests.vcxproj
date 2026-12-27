@@ -70,6 +70,7 @@
     <ClCompile Include="..\src\core\important.cpp"></ClCompile>
     <ClCompile Include="..\src\core\parts.cpp"></ClCompile>
     <ClCompile Include="..\src\core\debloat.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\laptop.cpp"></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\core\util.h" />
@@ -83,6 +84,7 @@
     <ClInclude Include="..\src\core\important.h" />
     <ClInclude Include="..\src\core\parts.h" />
     <ClInclude Include="..\src\core\debloat.h" />
+    <ClInclude Include="..\src\core\laptop.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

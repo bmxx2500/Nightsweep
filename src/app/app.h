@@ -4,6 +4,7 @@
 #include "games.h"
 #include "history.h"
 #include "important.h"
+#include "laptop.h"
 #include "parts.h"
 #include "startup.h"
 #include "storage.h"
@@ -68,6 +69,7 @@ struct App {
     bool toastBad = false;
     std::optional<Confirm> ask;
     bool admin = false;
+    bool gameMode = false;  // laptop game mode
 
     void Init(HWND h);
     void Start(std::string name, std::function<void(std::stop_token)> f);

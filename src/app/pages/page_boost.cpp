@@ -8,8 +8,90 @@
 
 using namespace ui;
 
+static void SetGameMode(App& a, bool on) {
+    a.Start(on ? "Getting ready to play" : "Putting settings back", [&a, on](std::stop_token st) {
+        std::vector<Game> games;
+        if (on) {
+            {
+                std::lock_guard l(a.m);
+                games = a.games;
+            }
+            if (games.empty()) games = Games(st);
+        }
+        bool ok;
+        {
+            std::lock_guard l(a.m);
+            ok = on ? GameModeStart(a.tweaks) : GameModeStop(a.tweaks);
+            a.gameMode = GameModeOn();
+        }
+        if (on)
+            for (auto& g : games)
+                for (auto& exe : GameExes(g.folder, st)) ok &= UseFastGraphics(exe);
+        std::lock_guard l(a.m);
+        a.Log({0, on ? "Turned on" : "Turned off", "Laptop game mode"});
+        a.Say(!ok  ? "Some settings couldn't be changed."
+              : on ? "Laptop game mode is on. Restart any game that's already open."
+                   : "Laptop game mode is off and your settings are back.",
+              !ok);
+    });
+}
+
+static void LaptopCard(App& a) {
+    BeginCard("laptop");
+    float y = ImGui::GetCursorPosY();
+    Text("Laptop game mode", kText, head, 22);
+    ImGui::SameLine();
+    Right(46 * S);
+    ImGui::SetCursorPosY(y + 2 * S);
+    ImGui::BeginDisabled(a.busy);
+    if (Toggle("laptop", a.gameMode)) SetGameMode(a, !a.gameMode);
+    ImGui::EndDisabled();
+    ImGui::SetCursorPosY(y + 36 * S);
+    Wrapped("Gets your laptop ready to play. Switching it off puts everything back how it was.");
+    static int count = 0;
+    static bool battery = false;
+    static double next = 0;
+    if (ImGui::GetTime() > next) {
+        count = FastGraphicsCount();
+        battery = OnBattery();
+        next = ImGui::GetTime() + 1;
+    }
+    auto line = [&](const std::string& t) {
+        Icon(a.gameMode ? "\xEE\x9C\xBE" : "\xEE\xA4\x95", a.gameMode ? kGreen : kMuted, 14);
+        ImGui::SameLine(0, 10 * S);
+        Text(t.c_str(), a.gameMode ? kText : kMuted, nullptr, 16);
+    };
+    line("Stops the screen turning off and the laptop going to sleep, while Nightsweep is open");
+    line("Runs the processor at full power");
+    line("Runs your games on " + (a.rig.gpuName.empty() ? "the fastest graphics chip" : a.rig.gpuName) +
+         (a.gameMode && count ? " (" + Plural(count, "game program") + " set)" : ""));
+    line("Turns on Game Mode and windowed game optimisations, and stops background recording");
+    if (a.gameMode && battery)
+        Wrapped("You're on battery. Plug in, as most laptops slow their graphics down a lot without the charger.",
+                kAmber);
+    if (a.gameMode) {
+        ImGui::BeginDisabled(a.busy);
+        if (Button("Add a game…", false)) {
+            auto v = PickFiles(a.wnd, true);
+            bool ok = !v.empty();
+            for (auto& f : v) ok &= UseFastGraphics(f);
+            next = 0;
+            if (!v.empty())
+                a.Say(ok ? "It'll use the fast graphics chip next time you open it."
+                         : "Windows didn't allow that change.",
+                      !ok);
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        Text("Steam, Epic and GOG games are added for you.", kMuted, nullptr, 15);
+    }
+    EndCard();
+}
+
 void Boost(App& a) {
     Heading("Boost", "Settings that make a real difference. Each one can be switched back at any time.");
+    if (a.rig.laptop) LaptopCard(a);
     int left = 0;
     for (auto& t : a.tweaks) left += t.recommended && !t.on;
     ImGui::BeginDisabled(!left || a.busy);
