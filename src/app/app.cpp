@@ -14,6 +14,7 @@ void App::Init(HWND h) {
     junk = JunkGroups();
     startup = StartupApps();
     tweaks = Tweaks();
+    misc = MiscTweaks();
     drives = Drives();
     rig = ThisPc();
     gameMode = rig.laptop && GameModeOn();
@@ -159,7 +160,7 @@ static void TitleButtons(App& a, float W) {
 void App::Draw() {
     std::lock_guard l(m);
     static bool awake = false;
-    if (awake != gameMode) KeepAwake(awake = gameMode);
+    if (bool want = gameMode || stayAwake; awake != want) KeepAwake(awake = want);
     auto* vp = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(vp->Pos);
     ImGui::SetNextWindowSize(vp->Size);
@@ -192,9 +193,9 @@ void App::Draw() {
     static const N nav[] = {{0, iHome, "Overview"}, {6, iInfo, "System info"}, {1, iClean, "Clean-up"},
                             {9, iBin, "Debloat"},   {2, iDisk, "Storage"},     {3, iGame, "Games and apps"},
                             {4, iPower, "Startup"}, {5, iBoost, "Boost"},      {8, iCart, "Upgrades"},
-                            {7, iLog, "Logs"}};
+                            {10, iMisc, "Misc"},    {7, iLog, "Logs"}};
     auto js = Bytes(JunkSize(*this, false));
-    static int tabs[10];
+    static int tabs[11];
     for (auto& i : nav)
         if (NavItem(i.g, i.n, page == i.p, i.p == 1 && junkDone ? js.c_str() : nullptr) && page != i.p) {
             tabs[page] = tab;
@@ -255,6 +256,9 @@ void App::Draw() {
             break;
         case 9:
             Debloat(*this);
+            break;
+        case 10:
+            Misc(*this);
             break;
         case 8:
             Upgrades(*this);

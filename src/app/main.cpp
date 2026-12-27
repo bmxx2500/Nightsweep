@@ -1,4 +1,5 @@
 #include "pages.h"
+#include "wallpaper.h"
 #include "widgets.h"
 #include <d3d11.h>
 #include <dwmapi.h>
@@ -15,6 +16,10 @@ static ID3D11RenderTargetView* rtv;
 static int frames = 5;
 static bool restyle;
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM, LPARAM);
+
+ID3D11Device* Graphics() { return dev; }
+
+ID3D11DeviceContext* GraphicsContext() { return ctx; }
 
 static void Target() {
     ID3D11Texture2D* b = nullptr;
@@ -55,7 +60,7 @@ static LRESULT CALLBACK Proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             return WindowButtonsHit(p) ? HTCAPTION : HTCLIENT;
         }
         case WM_GETMINMAXINFO:
-            ((MINMAXINFO*)l)->ptMinTrackSize = {LONG(960 * ui::S), LONG(640 * ui::S)};
+            ((MINMAXINFO*)l)->ptMinTrackSize = {LONG(960 * ui::S), LONG(690 * ui::S)};
             return 0;
         case WM_SIZE:
             if (dev && w != SIZE_MINIMIZED) {
@@ -117,7 +122,11 @@ static void SavePng(const wchar_t* path) {
     ctx->Unmap(c, 0);
 }
 #endif
-int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR args, int show) {
+#ifdef NIGHTSWEEP_SHOTS
+    if (wcsstr(args, L"--wallpaper-always")) return WallpaperMain(true);  // for testing behind other windows
+#endif
+    if (wcsstr(args, L"--wallpaper")) return WallpaperMain();  // the copy that draws on the desktop
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     WNDCLASSEXW wc{sizeof wc,
                    CS_CLASSDC,
@@ -196,7 +205,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         if (a == L"--out") out = argv[i + 1];
         if (a == L"--page") app.page = _wtoi(argv[i + 1]);
         if (a == L"--width")
-            SetWindowPos(h, nullptr, 0, 0, _wtoi(argv[i + 1]), int(640 * ui::S),
+            SetWindowPos(h, nullptr, 0, 0, _wtoi(argv[i + 1]), int(690 * ui::S),
                          SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         if (a == L"--delete") {
             std::vector<std::wstring> v;

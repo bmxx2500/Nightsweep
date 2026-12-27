@@ -5,6 +5,7 @@
 #include "history.h"
 #include "important.h"
 #include "laptop.h"
+#include "misc.h"
 #include "parts.h"
 #include "startup.h"
 #include "storage.h"
@@ -59,7 +60,7 @@ struct App {
     std::vector<Game> games;
     std::vector<Program> programs;
     std::vector<StartupApp> startup;
-    std::vector<Tweak> tweaks;
+    std::vector<Tweak> tweaks, misc;
     std::vector<Drive> drives;
     float cpu[60]{}, mem[60]{};
     int at = 0;
@@ -70,6 +71,7 @@ struct App {
     std::optional<Confirm> ask;
     bool admin = false;
     bool gameMode = false;  // laptop game mode
+    bool stayAwake = false;
 
     void Init(HWND h);
     void Start(std::string name, std::function<void(std::stop_token)> f);
@@ -83,4 +85,8 @@ struct App {
     void Draw();
 };
 
+struct ID3D11Device;
+struct ID3D11DeviceContext;
+ID3D11Device* Graphics();
+ID3D11DeviceContext* GraphicsContext();
 bool WindowButtonsHit(POINT client);  // true where the window can be dragged

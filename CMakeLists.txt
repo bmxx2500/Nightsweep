@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Nightsweep VERSION 1.4.0 LANGUAGES CXX RC)
+project(Nightsweep VERSION 1.5.0 LANGUAGES CXX RC)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")   # one exe, no extra installs
@@ -24,10 +24,19 @@ add_library(core STATIC
   src/core/important.cpp
   src/core/parts.cpp
   src/core/debloat.cpp
-  src/core/laptop.cpp)
+  src/core/laptop.cpp
+  src/core/misc.cpp)
 target_include_directories(core PUBLIC src/core)
 target_compile_options(core PRIVATE /W4)
 target_link_libraries(core PUBLIC shell32 ole32 advapi32 user32 powrprof bcrypt shlwapi dxgi windowsapp)
+
+add_library(wallpaper STATIC
+  src/wallpaper/painter.cpp
+  src/wallpaper/media.cpp
+  src/wallpaper/wallpaper.cpp)
+target_include_directories(wallpaper PUBLIC src/wallpaper)
+target_compile_options(wallpaper PRIVATE /W4)
+target_link_libraries(wallpaper PUBLIC core d3d11 d3dcompiler windowscodecs mfuuid)
 
 add_executable(Nightsweep WIN32
   src/app/main.cpp
@@ -44,13 +53,14 @@ add_executable(Nightsweep WIN32
   src/app/pages/page_logs.cpp
   src/app/pages/page_upgrades.cpp
   src/app/pages/page_debloat.cpp
+  src/app/pages/page_misc.cpp
   res/app.rc)
 target_compile_options(Nightsweep PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/W4>)
-target_link_libraries(Nightsweep PRIVATE core imgui windowscodecs)
+target_link_libraries(Nightsweep PRIVATE core wallpaper imgui windowscodecs)
 target_link_options(Nightsweep PRIVATE /MANIFEST:NO)
 
 add_executable(tests tests/tests.cpp)
-target_link_libraries(tests PRIVATE core)
+target_link_libraries(tests PRIVATE core wallpaper)
 
 option(SHOTS "Developer option: lets the app save pictures of its pages" OFF)
 if(SHOTS)

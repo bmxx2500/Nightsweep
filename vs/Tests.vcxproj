@@ -31,13 +31,13 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>_DEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;_WIN32_WINNT=0x0A00;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>..\src\core;..\src\app;..\third_party\imgui;..\third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\src\core;..\src\wallpaper;..\src\app;..\third_party\imgui;..\third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <Optimization>Disabled</Optimization>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
-      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;d3d11.lib;d3dcompiler.lib;windowscodecs.lib;mfuuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
@@ -48,13 +48,13 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>NDEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;_WIN32_WINNT=0x0A00;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>..\src\core;..\src\app;..\third_party\imgui;..\third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\src\core;..\src\wallpaper;..\src\app;..\third_party\imgui;..\third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <Optimization>MaxSpeed</Optimization>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
-      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;d3d11.lib;d3dcompiler.lib;windowscodecs.lib;mfuuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -71,6 +71,10 @@
     <ClCompile Include="..\src\core\parts.cpp"></ClCompile>
     <ClCompile Include="..\src\core\debloat.cpp"></ClCompile>
     <ClCompile Include="..\src\core\laptop.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\misc.cpp"></ClCompile>
+    <ClCompile Include="..\src\wallpaper\painter.cpp"></ClCompile>
+    <ClCompile Include="..\src\wallpaper\media.cpp"></ClCompile>
+    <ClCompile Include="..\src\wallpaper\wallpaper.cpp"></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\core\util.h" />
@@ -85,6 +89,10 @@
     <ClInclude Include="..\src\core\parts.h" />
     <ClInclude Include="..\src\core\debloat.h" />
     <ClInclude Include="..\src\core\laptop.h" />
+    <ClInclude Include="..\src\core\misc.h" />
+    <ClInclude Include="..\src\wallpaper\painter.h" />
+    <ClInclude Include="..\src\wallpaper\media.h" />
+    <ClInclude Include="..\src\wallpaper\wallpaper.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

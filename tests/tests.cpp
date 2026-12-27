@@ -6,11 +6,14 @@
 #include "history.h"
 #include "important.h"
 #include "laptop.h"
+#include "media.h"
+#include "misc.h"
 #include "parts.h"
 #include "startup.h"
 #include "storage.h"
 #include "sysinfo.h"
 #include "tweaks.h"
+#include "wallpaper.h"
 #include <unknwn.h>
 #include <winrt/Windows.ApplicationModel.h>
 #include <winrt/Windows.Foundation.h>
@@ -39,6 +42,84 @@ static void Age(const fs::path& p, int days) {
     FILETIME f{(DWORD)t, (DWORD)(t >> 32)};
     SetFileTime(h, &f, &f, &f);
     CloseHandle(h);
+}
+
+// Draws the wallpaper scenes and a tiny GIF into memory, using Windows' own software graphics
+static void Pictures(const fs::path& T) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    ComPtr<ID3D11Device> dev;
+    ComPtr<ID3D11DeviceContext> ctx;
+    D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0,
+                      D3D11_SDK_VERSION, &dev, nullptr, &ctx);
+    OK("software graphics", dev != nullptr);
+    if (!dev) return;
+    const int w = 160, h = 90;
+    D3D11_TEXTURE2D_DESC d{};
+    d.Width = w;
+    d.Height = h;
+    d.MipLevels = d.ArraySize = d.SampleDesc.Count = 1;
+    d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    d.BindFlags = D3D11_BIND_RENDER_TARGET;
+    ComPtr<ID3D11Texture2D> tex, copy;
+    ComPtr<ID3D11RenderTargetView> to;
+    dev->CreateTexture2D(&d, nullptr, &tex);
+    dev->CreateRenderTargetView(tex.Get(), nullptr, &to);
+    d.Usage = D3D11_USAGE_STAGING;
+    d.BindFlags = 0;
+    d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    dev->CreateTexture2D(&d, nullptr, &copy);
+    auto read = [&] {
+        std::vector<uint32_t> v;
+        D3D11_MAPPED_SUBRESOURCE m;
+        ctx->CopyResource(copy.Get(), tex.Get());
+        if (FAILED(ctx->Map(copy.Get(), 0, D3D11_MAP_READ, 0, &m))) return v;
+        for (int y = 0; y < h; y++) {
+            auto* row = (uint32_t*)((BYTE*)m.pData + y * m.RowPitch);
+            v.insert(v.end(), row, row + w);
+        }
+        ctx->Unmap(copy.Get(), 0);
+        return v;
+    };
+    Painter p(dev.Get(), ctx.Get());
+    for (int i = 0; i < (int)kScenes.size(); i++) {
+        std::string name = kScenes[i].name;
+        OK("draws " + name + " " + p.error, p.DrawScene(i, 20, to.Get(), w, h));
+        auto a = read();
+        p.DrawScene(i, 23, to.Get(), w, h);
+        auto b = read();
+        std::set<uint32_t> colours(a.begin(), a.end());
+        int moved = 0;
+        for (size_t k = 0; k < a.size() && k < b.size(); k++) moved += a[k] != b[k];
+        OK(name + " has a picture", colours.size() > 200);
+        OK(name + " moves", moved > w * h / 50);
+    }
+    OK("ignores a scene that isn't there", !p.DrawScene(-1, 0, to.Get(), w, h) && !p.DrawScene(99, 0, to.Get(), w, h));
+
+    // One pixel, two frames: red for 0.1 seconds, then green
+    const unsigned char gif[] = {'G', 'I', 'F',  '8',  '9', 'a',  1,  0, 1,    0,    0x80, 0,    0,  255, 0,   0, 0,
+                                 255, 0,   0x21, 0xF9, 4,   4,    10, 0, 0,    0,    0x2C, 0,    0,  0,   0,   1, 0,
+                                 1,   0,   0,    2,    2,   0x44, 1,  0, 0x21, 0xF9, 4,    4,    10, 0,   0,   0, 0x2C,
+                                 0,   0,   0,    0,    1,   0,    1,  0, 0,    2,    2,    0x4C, 1,  0,   0x3B};
+    Put(T / "wall/two.gif", std::string((const char*)gif, sizeof gif));
+    std::string why;
+    auto m = OpenMedia((T / "wall/two.gif").wstring(), dev.Get(), ctx.Get(), why);
+    OK("opens a GIF " + why, m && m->w == 1 && m->h == 1);
+    if (m) {
+        auto show = [&](double t) {
+            m->Update(t);
+            p.DrawPicture(m->view.Get(), m->w, m->h, to.Get(), w, h);
+            auto v = read();
+            return v.empty() ? 0u : v[v.size() / 2] & 0xffffff;
+        };
+        OK("shows the first frame", show(0) == 0x0000ff);
+        OK("waits before the next frame", show(.05) == 0x0000ff);
+        OK("shows the second frame", show(.11) == 0x00ff00);
+        OK("starts again", show(.22) == 0x0000ff);
+    }
+    Put(T / "wall/bad.gif", "not a picture");
+    OK("refuses a broken file", !OpenMedia((T / "wall/bad.gif").wstring(), dev.Get(), ctx.Get(), why) && !why.empty());
+    OK("refuses a missing file",
+       !OpenMedia((T / "wall/none.mp4").wstring(), dev.Get(), ctx.Get(), why) && !why.empty());
 }
 
 // Registers a dummy app, so removal can be tested without touching a real one. Needs developer mode, which GitHub's
@@ -528,8 +609,9 @@ int wmain(int argc, wchar_t** argv) {
 
     // Settings: point "current user" at an empty dummy key, so real settings are never touched.
     HKEY fake;
-    RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\NightsweepTest", 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &fake,
-                    nullptr);
+    // Each run gets its own, so two can run at once
+    const auto sandbox = L"Software\\NightsweepTest" + std::to_wstring(GetCurrentProcessId());
+    RegCreateKeyExW(HKEY_CURRENT_USER, sandbox.c_str(), 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &fake, nullptr);
     RegOverridePredefKey(HKEY_CURRENT_USER, fake);
     auto tw = Tweaks();
     int tried = 0;
@@ -542,6 +624,37 @@ int wmain(int argc, wchar_t** argv) {
             OK("puts " + t.id + " back", PutBack(tw) && t.get() == was && Changed(tw) == 0);
         }
     OK("tried three settings", tried == 3);
+    auto extra = MiscTweaks();
+    tried = 0;
+    for (auto& t : extra) {
+        if (t.id == "mouse" || t.id == "sticky") continue;  // these are real settings even here
+        tried++;
+        bool was = t.on;
+        OK("turns " + t.id + " over", Apply(t, !was) && t.get() == !was);
+        OK("puts " + t.id + " back", PutBack(extra) && t.get() == was && Changed(extra) == 0);
+    }
+    OK("tried the extra settings", tried >= 3);
+    OK("no turn-off timer to start with", ShutdownSecondsLeft() == 0 && !ShutdownIn(0) && !ShutdownIn(5000));
+    if (GetEnvironmentVariableW(L"GITHUB_ACTIONS", nullptr, 0)) {  // only on a machine that is thrown away
+        bool set = ShutdownIn(60);
+        int left = ShutdownSecondsLeft();
+        OK("cancels the turn-off timer", StopShutdown() && ShutdownSecondsLeft() == 0);
+        OK("sets the turn-off timer", set && left > 3500 && left <= 3600);
+        std::cout << "NOTE set and cancelled a real turn-off timer\n";
+    }
+
+    // Wallpaper settings are remembered, and bad ones fall back to a built-in scene
+    OK("starts with the first scene", LoadWall().scene == 0 && LoadWall().restOnBattery);
+    SaveWall({3, L"C:\\a.mp4", false});
+    OK("remembers the wallpaper",
+       LoadWall().scene == 3 && LoadWall().file == L"C:\\a.mp4" && !LoadWall().restOnBattery);
+    SaveWall({99, L"", true});
+    OK("ignores a scene that doesn't exist", LoadWall().scene == 0);
+    SaveWall({-1, L"", true});
+    OK("ignores an empty file", LoadWall().scene == 0);
+    OK("wallpaper starts with Windows only when asked",
+       !WallAtLogin() && SetWallAtLogin(true) && WallAtLogin() && SetWallAtLogin(false) && !WallAtLogin());
+
     // Windows hands back what was asked for before, so this shows the request really registered
     KeepAwake(true);
     auto asked = SetThreadExecutionState(ES_CONTINUOUS);
@@ -607,8 +720,9 @@ int wmain(int argc, wchar_t** argv) {
     OK("Windows Security is never offered", !sec);
     RegOverridePredefKey(HKEY_CURRENT_USER, nullptr);
     RegCloseKey(fake);
-    RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\NightsweepTest");
+    RegDeleteTreeW(HKEY_CURRENT_USER, sandbox.c_str());
 
+    Pictures(T);
     OK("sizes", Bytes(0) == "0 B" && Bytes(1536) == "1.50 KB" && Bytes(5ull << 30) == "5.00 GB" &&
                     Count(1234567) == "1,234,567");
     Put(T / "bin/nightsweep test file.txt", "recycle me");

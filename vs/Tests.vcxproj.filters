@@ -3,6 +3,7 @@
   <ItemGroup>
     <Filter Include="Engine"><UniqueIdentifier>{755414ac-5f1c-5ebc-9415-6eee50d24a91}</UniqueIdentifier></Filter>
     <Filter Include="Tests"><UniqueIdentifier>{2f84cece-180f-501c-89b5-4dc4f8593e99}</UniqueIdentifier></Filter>
+    <Filter Include="Wallpaper"><UniqueIdentifier>{0dc7ca8e-2fa2-58ed-b19a-61d1ff8e8f7f}</UniqueIdentifier></Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\tests\tests.cpp"><Filter>Tests</Filter></ClCompile>
@@ -18,6 +19,10 @@
     <ClCompile Include="..\src\core\parts.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\debloat.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\laptop.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\core\misc.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\wallpaper\painter.cpp"><Filter>Wallpaper</Filter></ClCompile>
+    <ClCompile Include="..\src\wallpaper\media.cpp"><Filter>Wallpaper</Filter></ClCompile>
+    <ClCompile Include="..\src\wallpaper\wallpaper.cpp"><Filter>Wallpaper</Filter></ClCompile>
     <ClInclude Include="..\src\core\util.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\clean.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\storage.h"><Filter>Engine</Filter></ClInclude>
@@ -30,5 +35,9 @@
     <ClInclude Include="..\src\core\parts.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\debloat.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\laptop.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\core\misc.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\wallpaper\painter.h"><Filter>Wallpaper</Filter></ClInclude>
+    <ClInclude Include="..\src\wallpaper\media.h"><Filter>Wallpaper</Filter></ClInclude>
+    <ClInclude Include="..\src\wallpaper\wallpaper.h"><Filter>Wallpaper</Filter></ClInclude>
   </ItemGroup>
 </Project>

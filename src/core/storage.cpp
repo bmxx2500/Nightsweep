@@ -262,15 +262,21 @@ std::wstring PickFolder(HWND owner) {
     return out;
 }
 
-std::vector<std::wstring> PickFiles(HWND owner, bool games) {
+std::vector<std::wstring> PickFiles(HWND owner, Pick what) {
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     IFileOpenDialog* d = nullptr;
     std::vector<std::wstring> out;
     if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&d)))) {
-        d->SetOptions(FOS_ALLOWMULTISELECT | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_NODEREFERENCELINKS);
-        d->SetTitle(games ? L"Choose a game's program" : L"Choose files to delete");
-        COMDLG_FILTERSPEC programs{L"Programs", L"*.exe"};
-        if (games) d->SetFileTypes(1, &programs);
+        d->SetOptions((what == Pick::Wallpaper ? 0 : FOS_ALLOWMULTISELECT) | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST |
+                      FOS_NODEREFERENCELINKS);
+        d->SetTitle(what == Pick::Game        ? L"Choose a game's program"
+                    : what == Pick::Wallpaper ? L"Choose your wallpaper"
+                                              : L"Choose files to delete");
+        COMDLG_FILTERSPEC programs{L"Programs", L"*.exe"},
+            moving{L"Videos, GIFs and pictures",
+                   L"*.mp4;*.m4v;*.mov;*.wmv;*.webm;*.mkv;*.avi;*.gif;*.png;*.jpg;*.jpeg;*.bmp;*.webp"};
+        if (what == Pick::Game) d->SetFileTypes(1, &programs);
+        if (what == Pick::Wallpaper) d->SetFileTypes(1, &moving);
         d->SetOkButtonLabel(L"Choose");
         IShellItemArray* items = nullptr;
         if (d->Show(owner) == S_OK && SUCCEEDED(d->GetResults(&items))) {

@@ -1,0 +1,35 @@
+#pragma once
+#include <windows.h>
+#include <d3d11.h>
+#include <wrl/client.h>
+#include <string>
+#include <vector>
+using Microsoft::WRL::ComPtr;
+
+struct Scene {
+    const char *name, *about, *code;
+    float scale;  // soft scenes are drawn smaller and stretched, which saves a lot of power
+};
+
+extern const std::vector<Scene> kScenes;
+
+/** Draws the built-in scenes and pictures. Each scene is one small graphics program. */
+class Painter {
+public:
+    Painter(ID3D11Device* dev, ID3D11DeviceContext* ctx);
+    bool DrawScene(int scene, double seconds, ID3D11RenderTargetView* to, int w, int h);
+    bool DrawPicture(ID3D11ShaderResourceView* pic, int pw, int ph, ID3D11RenderTargetView* to, int w, int h);  // fills
+    std::string error;
+
+private:
+    bool Draw(ID3D11PixelShader* ps, float seconds, float px, float py, ID3D11RenderTargetView* to, int w, int h);
+    ComPtr<ID3D11PixelShader> Compile(const std::string& code);
+    ComPtr<ID3D11Device> dev;
+    ComPtr<ID3D11DeviceContext> ctx;
+    ComPtr<ID3D11VertexShader> vs;
+    ComPtr<ID3D11Buffer> cb;
+    ComPtr<ID3D11SamplerState> smooth;
+    ComPtr<ID3D11RasterizerState> flat;
+    ComPtr<ID3D11PixelShader> picture;
+    std::vector<ComPtr<ID3D11PixelShader>> scenes;
+};

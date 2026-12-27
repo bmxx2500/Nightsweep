@@ -85,3 +85,41 @@ bool Table(const char* id, std::initializer_list<std::pair<const char*, int>> co
     }
     return ok;
 }
+
+void TweakRows(App& a, std::vector<Tweak>& tweaks) {
+    BeginCard("tweaks");
+    bool first = true;
+    for (auto& t : tweaks) {
+        ImGui::PushID(t.id.c_str());
+        if (!first) ImGui::Separator();
+        first = false;
+        float y = ImGui::GetCursorPosY();
+        ImGui::BeginGroup();
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(12 * S, 1 * S));
+        Text(t.name.c_str(), kText, bold);
+        if (t.recommended) {
+            ImGui::SameLine();
+            Text("Recommended", kLilac, nullptr, 14);
+        }
+        static uint64_t hib = HibernateSize();
+        auto about = t.about + (t.id == "hibernate" && hib && !t.on ? " Frees " + Bytes(hib) + "." : "");
+        Text(Fit(about, ImGui::GetContentRegionAvail().x - 80 * S).c_str(), kMuted, nullptr, 15);
+        ImGui::PopStyleVar();
+        ImGui::EndGroup();
+        ImGui::SameLine();
+        Right(46 * S);
+        ImGui::SetCursorPosY(y + 10 * S);
+        ImGui::BeginDisabled((t.needsAdmin && !a.admin) || a.busy);
+        if (Toggle("t", t.on)) {
+            if (Apply(t, !t.on))
+                a.Log({0, t.on ? "Turned on" : "Turned off", t.name});
+            else
+                a.Say("Windows didn't allow that change.", true);
+        }
+        ImGui::EndDisabled();
+        ImGui::SetCursorPosY(y + 50 * S);
+        ImGui::PopID();
+    }
+    ImGui::Dummy({0, 0});
+    EndCard();
+}
