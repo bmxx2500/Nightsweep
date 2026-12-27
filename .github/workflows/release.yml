@@ -25,6 +25,7 @@ jobs:
         run: |
           New-Item -ItemType Directory out | Out-Null
           Copy-Item build\Nightsweep.exe out
+          Copy-Item LICENSE "out\Licence.txt"
           Copy-Item third_party\imgui\LICENSE.txt "out\Dear ImGui licence.txt"
           Compress-Archive out\* Nightsweep-windows-x64.zip
           (Get-FileHash Nightsweep-windows-x64.zip).Hash + '  Nightsweep-windows-x64.zip' | Out-File SHA256.txt -Encoding ascii

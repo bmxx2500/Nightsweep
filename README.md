@@ -69,3 +69,7 @@ To change what Clean-up can clear, start with the `kSpots` table in [`src/core/c
 ## Publish a new version
 
 Update `docs/release-notes.md` and the version in `res/app.rc`, then push a tag such as `v1.0.1`. GitHub builds the app, runs the tests and publishes the release.
+
+## Licence
+
+Nightsweep is free to use, change and share under the [MIT licence](LICENSE). Dear ImGui has its own [MIT licence](third_party/imgui/LICENSE.txt).
