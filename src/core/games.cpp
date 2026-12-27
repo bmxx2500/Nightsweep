@@ -133,6 +133,10 @@ std::vector<Program> Programs() {
                 FILETIME f;
                 if (SystemTimeToFileTime(&t, &f)) p.days = DaysSince(Ticks(f));
             }
+            p.uninstall = RegText(r.h, key, L"UninstallString", r.v).value_or(L"");
+            p.root = r.h;
+            p.key = key;
+            p.view = r.v;
             o.push_back(p);
         }
     std::sort(o.begin(), o.end(), [](auto& a, auto& b) { return a.size > b.size; });

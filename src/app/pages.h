@@ -14,6 +14,7 @@ inline const char* const iShield = "\xEE\xA8\x98";
 inline const char* const iFolder = "\xEE\xA2\xB7";
 inline const char* const iInfo = "\xEE\xA5\xB7";
 inline const char* const iCart = "\xEE\x9E\xBF";
+inline const char* const iBin = "\xEE\x9D\x8D";
 inline const char* const iLog = "\xEE\xA0\x9C";
 
 constexpr int kUnused = 90;  // a game counts as unused after this many days
@@ -40,3 +41,7 @@ void Boost(App& a);
 void SystemPage(App& a);
 void Logs(App& a);
 void Upgrades(App& a);
+void Debloat(App& a);
+void AskUninstall(App& a, const Program& p);  // asks, then opens the program's own uninstaller
+void AskRemoveEdge(App& a);
+void AskRemove(App& a);  // asks before removing the ticked built-in apps

@@ -1,16 +1,17 @@
 **To use it:** download `Nightsweep-windows-x64.zip`, unzip it and open `Nightsweep.exe`. There's nothing to install.
 
-## New in 1.2: the Upgrades page
-- **Parts that fit your PC:** processors for your exact socket, graphics cards, memory and storage. An i5-9400F, for example, is only offered 8th and 9th generation chips.
-- **FPS graph:** compares your PC now with the part you pick in eight games, at 1080p or 1440p. You can compare a processor and a graphics card together.
-- **Shop links:** eBay UK sorted by cheapest new, plus Scan and Ebuyer.
-- **Any PC:** choose another processor and graphics card to plan for a different computer.
-- **Laptops:** tells you what can and can't be upgraded.
+## New in 1.3: the Debloat page
+- **Built-in Windows apps:** remove Xbox Game Bar, Copilot, Solitaire, News, Phone Link and dozens more. Tick what you don't want, or use **Tick suggested**.
+- **Microsoft Edge:** uninstall it completely with its own uninstaller. Nightsweep checks you have another browser first. WebView2, which other apps need, stays.
+- **Antivirus and preinstalled programs:** finds McAfee, Norton, Avast, Malwarebytes and others, plus extras from PC makers, and opens their own uninstallers. It then checks you still have an antivirus switched on.
+- **Everything else:** each program on **Games and apps** now has its own Uninstall link.
+- **Get it back:** built-in apps you remove are listed with a link to the Microsoft Store.
 
-FPS figures are estimates worked out from TechSpot and Tom's Hardware tests, so your results will vary. Nightsweep doesn't show live prices. Links open in your browser and only include the part's name.
+Nothing is ticked for you, and Nightsweep always asks first. It never offers apps Windows relies on, such as the Microsoft Store, Windows Security or Xbox sign-in.
 
-## Also fixed
-- Pages no longer show through the window buttons when you scroll.
-- The app's version now shows in its file properties.
+## Good to know
+- Removing a built-in app also removes its settings and anything saved only inside it. Other people's accounts on the PC keep the app.
+- Microsoft doesn't support removing Edge outside the EU, and a big Windows update may bring it or other apps back.
+- There's also a new setting to stop Edge running in the background if you'd rather keep it.
 
 Windows may say it doesn't recognise the app, because it isn't code-signed. You can check your download against `SHA256.txt`.

@@ -50,7 +50,8 @@ std::vector<Tweak> Tweaks() {
                          *store = L"System\\GameConfigStore",
                          *look = L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                          *cdm = L"Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
-                         *pow = L"SYSTEM\\CurrentControlSet\\Control\\Power";
+                         *pow = L"SYSTEM\\CurrentControlSet\\Control\\Power",
+                         *edge = L"SOFTWARE\\Policies\\Microsoft\\Edge";
     const HKEY U = HKEY_CURRENT_USER;
     std::vector<Tweak> t;
     if (HasPlan(kHigh))
@@ -99,6 +100,19 @@ std::vector<Tweak> Tweaks() {
                      SystemParametersInfoW(SPI_SETANIMATION, sizeof a, &a, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
                      return SystemParametersInfoW(SPI_SETCLIENTAREAANIMATION, 0, (PVOID)(INT_PTR)!on,
                                                   SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) != 0;
+                 }});
+    t.push_back({"edge", "Stop Edge running in the background",
+                 "Edge only runs while you have it open. Edge will say it's managed by your organisation.", false, true,
+                 [] {
+                     return RegDword(HKEY_LOCAL_MACHINE, edge, L"StartupBoostEnabled") == 0u &&
+                            RegDword(HKEY_LOCAL_MACHINE, edge, L"BackgroundModeEnabled") == 0u;
+                 },
+                 [](bool on) {
+                     bool ok = true;
+                     for (auto* n : {L"StartupBoostEnabled", L"BackgroundModeEnabled"})
+                         ok &= on ? SetRegDword(HKEY_LOCAL_MACHINE, edge, n, 0)
+                                  : DelRegValue(HKEY_LOCAL_MACHINE, edge, n);
+                     return ok;
                  }});
     t.push_back({"hibernate", "Turn off hibernation",
                  "Deletes the large hibernation file. You lose Hibernate and Fast Startup.", false, true,

@@ -213,6 +213,20 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             if (auto* c = FindCpu(v.substr(0, cut))) app.rigCpu = int(c - kCpus.data());
             if (auto* g = FindGpu(v.substr(cut + 1))) app.rigGpu = int(g - kGpus.data());
         }
+        if (a == L"--remove") {  // ticks the suggested apps and shows the question, without answering it
+            app.builtIn = FindBuiltIn({});
+            for (auto& f : app.builtIn) f.picked = f.app->suggested;
+            app.removed = {&kBuiltIn[3], &kBuiltIn[10]};
+            app.edge = HasEdge();
+            app.otherBrowser = OtherBrowser();
+            app.programs = Programs();
+            for (auto& p : app.programs)
+                if (IsBloat(p) != Bloat::No) app.bundled.push_back(p);
+            if (argv[i + 1][0] == L'2' && !app.bundled.empty()) AskUninstall(app, app.bundled[0]);
+            app.debloatDone = true;
+            if (argv[i + 1][0] == L'1') AskRemove(app);
+            if (argv[i + 1][0] == L'3') AskRemoveEdge(app);
+        }
         if (a == L"--log") app.history = History(argv[i + 1]);
         if (a == L"--tab") app.tab = _wtoi(argv[i + 1]);
         if (a == L"--scan" && argv[i + 1][0] == L'1') app.ScanAll();

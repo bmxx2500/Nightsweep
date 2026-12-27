@@ -1,0 +1,42 @@
+# Every change is built and tested on Windows Server and Windows 11. These machines are thrown away afterwards, so the
+# tests can really remove a dummy app and Edge there.
+name: Test
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        shell: cmd
+        run: call .\build.bat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tests
+          path: build/tests.exe
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tests
+      - name: Test
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\dummy" | Out-Null
+          .\tests.exe "$env:RUNNER_TEMP\dummy" | Tee-Object -Variable out
+          $code = $LASTEXITCODE
+          $out | Where-Object { $_ -match '^NOTE|passed' } | ForEach-Object { "::notice::${{ matrix.os }}: $_" }
+          $out | Where-Object { $_ -like 'FAIL*' } | ForEach-Object { "::error::${{ matrix.os }}: $_" }
+          exit $code

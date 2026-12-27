@@ -1,5 +1,6 @@
 #pragma once
 #include "clean.h"
+#include "debloat.h"
 #include "games.h"
 #include "history.h"
 #include "important.h"
@@ -18,7 +19,8 @@ struct Confirm {
     std::function<void()> no;  // Cancel, or keeping the file
     std::string keep;          // set for a warning: the safe button comes first, with this label
     std::string why;           // the reason, shown in its own box
-    std::string others;        // a third button
+    std::string whyTitle = "Why it's important";
+    std::string others;  // a third button
     std::function<void()> other;
 };
 
@@ -45,6 +47,12 @@ struct App {
     std::vector<Busy> busiest;
     Rig rig;
     int rigCpu = -1, rigGpu = -1;  // another PC chosen on the Upgrades page, or -1 for this one
+    std::vector<FoundApp> builtIn;
+    std::vector<const BuiltIn*> removed;
+    bool edge = false, edgeGone = false, otherBrowser = false;
+    std::vector<Program> bundled;  // antivirus and other programs PCs often come with
+    bool oneDrive = false, debloatDone = false;
+    std::jthread look;  // finds built-in apps without holding up a scan
     History history;
     int tempDays = 3;
     std::vector<Game> games;

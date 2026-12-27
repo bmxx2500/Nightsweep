@@ -188,9 +188,10 @@ void App::Draw() {
 
     static const N nav[] = {{0, iHome, "Overview"}, {6, iInfo, "System info"},    {1, iClean, "Clean-up"},
                             {2, iDisk, "Storage"},  {3, iGame, "Games and apps"}, {4, iPower, "Startup"},
-                            {5, iBoost, "Boost"},   {8, iCart, "Upgrades"},       {7, iLog, "Logs"}};
+                            {9, iBin, "Debloat"},   {5, iBoost, "Boost"},         {8, iCart, "Upgrades"},
+                            {7, iLog, "Logs"}};
     auto js = Bytes(JunkSize(*this, false));
-    static int tabs[9];
+    static int tabs[10];
     for (auto& i : nav)
         if (NavItem(i.g, i.n, page == i.p, i.p == 1 && junkDone ? js.c_str() : nullptr) && page != i.p) {
             tabs[page] = tab;
@@ -249,6 +250,9 @@ void App::Draw() {
         case 7:
             Logs(*this);
             break;
+        case 9:
+            Debloat(*this);
+            break;
         case 8:
             Upgrades(*this);
             break;
@@ -291,7 +295,7 @@ void App::Draw() {
                 ImGui::BeginChild("why", {0, 0}, ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
                 ImGui::PopStyleVar();
                 ImGui::PopStyleColor();
-                Text("Why it's important", kAmber, bold);
+                Text(ask->whyTitle.c_str(), kAmber, bold);
                 Wrapped(ask->why.c_str(), kText);
                 ImGui::EndChild();
             }

@@ -218,15 +218,16 @@ const std::vector<Gpu> kGpus = {
     {"Arc A580", 55.3f, 41.5f},
     {"Arc A380", 24.1f, 16.6f}};
 
-const std::vector<GameTest> kGameTests = {// Fitted across the whole chart, as Intel and AMD chips differ more here than elsewhere
-    {"Counter-Strike 2", "medium", 125, 370, 206, 668, 61.5f, 340, 132.6f, 536},
-                                          {"Rainbow Six Siege X", "ultra", 114, 307, 206, 524, 98.3f, 200, 140.9f, 301},
-                                          {"Marvel Rivals", "medium", 114, 120, 206, 242, 98.3f, 118, 140.9f, 169},
-                                          {"Cyberpunk 2077", "high", 119, 126, 206, 219, 61.5f, 69, 132.6f, 145},
-                                          {"Hogwarts Legacy", "high", 119, 91, 206, 170, 61.5f, 66, 132.6f, 141},
-                                          {"Kingdom Come 2", "medium", 114, 194, 206, 339, 98.3f, 137, 140.9f, 212},
-                                          {"Space Marine 2", "ultra", 119, 84, 206, 138, 61.5f, 64, 132.6f, 121},
-                                          {"Starfield", "ultra", 119, 81, 206, 140, 61.5f, 41, 132.6f, 86}};
+const std::vector<GameTest> kGameTests =
+    {  // Fitted across the whole chart, as Intel and AMD chips differ more here than elsewhere
+        {"Counter-Strike 2", "medium", 125, 370, 206, 668, 61.5f, 340, 132.6f, 536},
+        {"Rainbow Six Siege X", "ultra", 114, 307, 206, 524, 98.3f, 200, 140.9f, 301},
+        {"Marvel Rivals", "medium", 114, 120, 206, 242, 98.3f, 118, 140.9f, 169},
+        {"Cyberpunk 2077", "high", 119, 126, 206, 219, 61.5f, 69, 132.6f, 145},
+        {"Hogwarts Legacy", "high", 119, 91, 206, 170, 61.5f, 66, 132.6f, 141},
+        {"Kingdom Come 2", "medium", 114, 194, 206, 339, 98.3f, 137, 140.9f, 212},
+        {"Space Marine 2", "ultra", 119, 84, 206, 138, 61.5f, 64, 132.6f, 121},
+        {"Starfield", "ultra", 119, 81, 206, 140, 61.5f, 41, 132.6f, 86}};
 
 /* Recognising parts */
 

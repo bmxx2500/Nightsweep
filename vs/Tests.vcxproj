@@ -37,7 +37,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
-      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
@@ -54,7 +54,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
-      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -69,6 +69,7 @@
     <ClCompile Include="..\src\core\history.cpp"></ClCompile>
     <ClCompile Include="..\src\core\important.cpp"></ClCompile>
     <ClCompile Include="..\src\core\parts.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\debloat.cpp"></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\core\util.h" />
@@ -81,6 +82,7 @@
     <ClInclude Include="..\src\core\history.h" />
     <ClInclude Include="..\src\core\important.h" />
     <ClInclude Include="..\src\core\parts.h" />
+    <ClInclude Include="..\src\core\debloat.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

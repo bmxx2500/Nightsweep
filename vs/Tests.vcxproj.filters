@@ -16,6 +16,7 @@
     <ClCompile Include="..\src\core\history.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\important.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\parts.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\core\debloat.cpp"><Filter>Engine</Filter></ClCompile>
     <ClInclude Include="..\src\core\util.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\clean.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\storage.h"><Filter>Engine</Filter></ClInclude>
@@ -26,5 +27,6 @@
     <ClInclude Include="..\src\core\history.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\important.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\parts.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\core\debloat.h"><Filter>Engine</Filter></ClInclude>
   </ItemGroup>
 </Project>

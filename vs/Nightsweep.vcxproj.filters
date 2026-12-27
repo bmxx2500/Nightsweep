@@ -20,6 +20,7 @@
     <ClCompile Include="..\src\app\pages\page_system.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="..\src\app\pages\page_logs.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="..\src\app\pages\page_upgrades.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="..\src\app\pages\page_debloat.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="..\src\core\util.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\clean.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\storage.cpp"><Filter>Engine</Filter></ClCompile>
@@ -30,6 +31,7 @@
     <ClCompile Include="..\src\core\history.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\important.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\parts.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\core\debloat.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui.cpp"><Filter>ImGui</Filter></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui_draw.cpp"><Filter>ImGui</Filter></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui_tables.cpp"><Filter>ImGui</Filter></ClCompile>
@@ -49,6 +51,7 @@
     <ClInclude Include="..\src\core\history.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\important.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\parts.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\core\debloat.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\third_party\imgui\imgui.h"><Filter>ImGui</Filter></ClInclude>
     <ClInclude Include="..\third_party\imgui\imconfig.h"><Filter>ImGui</Filter></ClInclude>
     <ClInclude Include="..\third_party\imgui\imgui_internal.h"><Filter>ImGui</Filter></ClInclude>

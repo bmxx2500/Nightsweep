@@ -1,6 +1,7 @@
 // Everything here happens inside one dummy folder that the test makes for itself. Your real files and settings are
 // never touched.
 #include "clean.h"
+#include "debloat.h"
 #include "games.h"
 #include "history.h"
 #include "important.h"
@@ -9,7 +10,14 @@
 #include "storage.h"
 #include "sysinfo.h"
 #include "tweaks.h"
+#include <unknwn.h>
+#include <winrt/Windows.ApplicationModel.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Management.Deployment.h>
 #include <algorithm>
+#include <set>
+#include <thread>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -30,6 +38,50 @@ static void Age(const fs::path& p, int days) {
     FILETIME f{(DWORD)t, (DWORD)(t >> 32)};
     SetFileTime(h, &f, &f, &f);
     CloseHandle(h);
+}
+
+// Registers a dummy app, so removal can be tested without touching a real one. Needs developer mode, which GitHub's
+// build machines have on. Returns its family name, or nothing if Windows won't allow it.
+static std::wstring DummyApp(const fs::path& dir) {
+    wchar_t me[MAX_PATH];
+    GetModuleFileNameW(nullptr, me, MAX_PATH);
+    fs::create_directories(dir);
+    fs::copy_file(me, dir / "dummy.exe");
+    for (auto* n : {"a.png", "b.png", "c.png"}) Put(dir / n, "x");
+    Put(dir / "AppxManifest.xml", R"(<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+ xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+ xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+ IgnorableNamespaces="uap rescap">
+ <Identity Name="NightsweepTest.Dummy" Publisher="CN=NightsweepTest" Version="1.0.0.0" ProcessorArchitecture="x64"/>
+ <Properties><DisplayName>Nightsweep dummy</DisplayName><PublisherDisplayName>Test</PublisherDisplayName>
+  <Logo>a.png</Logo></Properties>
+ <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0"/>
+ </Dependencies>
+ <Resources><Resource Language="en-us"/></Resources>
+ <Applications><Application Id="App" Executable="dummy.exe" EntryPoint="Windows.FullTrustApplication">
+  <uap:VisualElements DisplayName="Nightsweep dummy" Description="Dummy" BackgroundColor="transparent"
+   Square150x150Logo="b.png" Square44x44Logo="c.png"/></Application></Applications>
+ <Capabilities><rescap:Capability Name="runFullTrust"/></Capabilities>
+</Package>)");
+    std::wstring family;
+    std::thread([&] {
+        winrt::init_apartment();
+        try {
+            namespace dep = winrt::Windows::Management::Deployment;
+            dep::PackageManager pm;
+            auto uri = L"file:///" + (dir / "AppxManifest.xml").generic_wstring();
+            auto r = pm.RegisterPackageAsync(winrt::Windows::Foundation::Uri(uri), nullptr,
+                                             dep::DeploymentOptions::DevelopmentMode)
+                         .get();
+            (void)r;
+            for (auto&& p : pm.FindPackagesForUser(L"", L"NightsweepTest.Dummy", L"CN=NightsweepTest"))
+                family = p.Id().FamilyName();
+        } catch (const winrt::hresult_error& e) {
+            std::cout << "NOTE dummy app: " << U8(e.message()) << "\n";
+        }
+    }).join();
+    return family;
 }
 
 int wmain(int argc, wchar_t** argv) {
@@ -146,6 +198,95 @@ int wmain(int argc, wchar_t** argv) {
     OK("won't remove a folder with a file or link in it",
        !RemoveEmpty((E / "mix").wstring()) && !RemoveEmpty((E / "linked").wstring()) &&
            fs::exists(E / "mix/file.txt") && fs::exists(keep / "photo.jpg"));
+    // Built-in apps: only ones from the list, and never anything Windows relies on
+    std::set<std::string> names;
+    std::set<std::wstring> families;
+    bool shaped = true, safe = true;
+    size_t parts = 0;
+    for (auto& b : kBuiltIn) {
+        names.insert(b.name);
+        shaped &= !b.parts.empty() && *b.about;
+        for (std::wstring f : b.parts) {
+            parts++;
+            families.insert(Lower(f));
+            auto cut = f.find(L'_');
+            shaped &= cut != f.npos && f.size() - cut == 14;  // a publisher id is always 13 characters
+            for (auto* no : {L"windowsstore",
+                             L"desktopappinstaller",
+                             L"storepurchase",
+                             L"sechealth",
+                             L"webview",
+                             L"xboxidentity",
+                             L"xbox.tcui",
+                             L"gamingservices",
+                             L"extension",
+                             L"appruntime",
+                             L"vclibs",
+                             L"ui.xaml",
+                             L"net.native",
+                             L"shellexperience",
+                             L"startmenu",
+                             L"client.cbs",
+                             L"client.core",
+                             L"photos",
+                             L"calculator",
+                             L"notepad",
+                             L"screensketch",
+                             L"terminal",
+                             L"languageexperience",
+                             L"immersivecontrol",
+                             L"systemeventutility",
+                             L"nvidia",
+                             L"winget"})
+                safe &= Lower(f).find(no) == std::wstring::npos;
+        }
+    }
+    OK("every built-in app is complete", shaped);
+    OK("no built-in app is listed twice", names.size() == kBuiltIn.size() && families.size() == parts);
+    OK("apps Windows relies on are never listed", safe);
+    BuiltIn stranger = kBuiltIn[0];
+    stranger.parts = {L"NightsweepTest.Nothing_0000000000000"};
+    OK("refuses an app that isn't on the list", !RemoveBuiltIn(stranger).empty());
+    OK("an app that isn't installed isn't found", !HasFamily(L"NightsweepTest.Nothing_0000000000000"));
+    bool listed = true;
+    for (auto& f : FindBuiltIn(st)) listed &= f.app >= &kBuiltIn.front() && f.app <= &kBuiltIn.back() && !f.picked;
+    OK("nothing starts ticked", listed);
+    auto bloat = [](const char* name, const char* maker = "") {
+        Program p;
+        p.name = name;
+        p.maker = maker;
+        return IsBloat(p);
+    };
+    OK("knows other companies' antivirus", bloat("McAfee LiveSafe") == Bloat::Antivirus &&
+                                               bloat("Norton 360") == Bloat::Antivirus &&
+                                               bloat("AVG AntiVirus FREE") == Bloat::Antivirus &&
+                                               bloat("Malwarebytes version 5.8.3.438") == Bloat::Antivirus &&
+                                               bloat("ThreatDown OneView agent") == Bloat::Antivirus);
+    OK("knows common preinstalled programs", bloat("WildTangent Games") == Bloat::Extra);
+    OK("leaves ordinary programs out of it",
+       bloat("Steam", "Valve Corporation") == Bloat::No && bloat("NVIDIA Graphics Driver 621.47") == Bloat::No &&
+           bloat("Microsoft Edge WebView2 Runtime") == Bloat::No && bloat("Reset Tool") == Bloat::No &&
+           bloat("Windows Security") == Bloat::No);
+    std::wstring exe, args;
+    Put(T / "my app/remove it.exe", "x");
+    auto remover = (T / "my app" / "remove it.exe").wstring();
+    OK("reads a quoted uninstaller", SplitCommand(L"\"" + remover + L"\" /uninstall /arp", exe, args) &&
+                                         exe == remover && args == L"/uninstall /arp");
+    OK("reads one without quotes", SplitCommand(remover + L" /S", exe, args) && exe == remover && args == L"/S");
+    OK("asks Windows Installer to remove, not repair",
+       SplitCommand(L"MsiExec.exe /I{1851460E-0E63-4117-B5BA-25A2F045801B}", exe, args) &&
+           Lower(exe).ends_with(L"\\system32\\msiexec.exe") && args == L"/X{1851460E-0E63-4117-B5BA-25A2F045801B}");
+    OK("won't run a missing or unknown uninstaller", !SplitCommand((T / "gone.exe").wstring(), exe, args) &&
+                                                         !SplitCommand(L"something.exe /x", exe, args) &&
+                                                         !SplitCommand(L"", exe, args));
+
+    if (auto dummy = DummyApp(T / "dummy app"); !dummy.empty()) {
+        OK("finds the dummy app", HasFamily(dummy));
+        auto reason = RemoveFamily(dummy);
+        OK("removes the dummy app " + reason, reason.empty() && !HasFamily(dummy));
+        std::cout << "NOTE removed a real dummy app\n";
+    }
+
     // Parts: recognised from the names Windows gives them
     auto cpu = [](const char* n) { return std::string(FindCpu(n) ? FindCpu(n)->name : ""); };
     auto gpu = [](const char* n, uint64_t gb = 0) {
@@ -410,6 +551,16 @@ int wmain(int argc, wchar_t** argv) {
     Put(T / "bin/nightsweep test file.txt", "recycle me");
     auto gone = Recycle({(T / "bin" / "nightsweep test file.txt").wstring()}, nullptr);
     OK("moves a file to the Recycle Bin", gone.size() == 1);
+    // Only on GitHub's build machines, which are thrown away afterwards
+    if (Env(L"GITHUB_ACTIONS") == L"true" && IsAdmin() && HasEdge()) {
+        auto edge = RemoveEdge(st);
+        OK("removes Edge " + edge, edge.empty() && !HasEdge() && EdgeRemoved());
+        OK("leaves no trace of the setting it needs",
+           !RegText(HKEY_LOCAL_MACHINE, L"SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdateDev", L"AllowUninstall"));
+        OK("leaves WebView2 alone", fs::exists(Env(L"ProgramFiles(x86)") + L"\\Microsoft\\EdgeWebView\\Application"));
+        std::cout << "NOTE removed Edge for real\n";
+    } else if (!IsAdmin())
+        OK("won't remove Edge without administrator access", !RemoveEdge(st).empty());
     std::cout << good << " passed, " << bad << " failed\n";
     return bad != 0;
 }

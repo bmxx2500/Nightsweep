@@ -18,9 +18,12 @@ A purple and black PC optimiser for Windows. It finds junk, big files and games 
 | **Storage** | Big files, copies, folder sizes, old downloads, empty folders and broken shortcuts |
 | **Games and apps** | Steam, Epic and GOG games by size, and when you last played your Steam games |
 | **Startup** | Choose which apps open with Windows |
+| **Debloat** | Remove built-in Windows apps, Edge, antivirus and preinstalled programs |
 | **Boost** | Game Mode, power plan and other settings you can switch back, plus restore points and Windows repair |
 | **Upgrades** | Parts that fit your PC, an FPS graph for eight games, and links to buy them new |
 | **Logs** | Everything it has cleared, moved or changed |
+
+![The Debloat page listing built-in apps with their sizes](docs/images/debloat.png)
 
 ![The Upgrades page comparing FPS for an i5-9400F with an RTX 2060 and an RTX 5060](docs/images/upgrades.png)
 
@@ -72,11 +75,13 @@ docs/             Pictures and release notes
 third_party/      Dear ImGui 1.93.1, which draws the interface (MIT licence)
 ```
 
+Every change is built and tested on GitHub by [`test.yml`](.github/workflows/test.yml). To change which built-in apps can be removed, see [`src/core/debloat.cpp`](src/core/debloat.cpp).
+
 To change what Clean-up can clear, start with the `kSpots` table in [`src/core/clean.cpp`](src/core/clean.cpp). The reasons a file counts as important are in [`src/core/important.cpp`](src/core/important.cpp).
 
 ## Publish a new version
 
-Update `docs/release-notes.md` and the version in `res/app.rc`, `CMakeLists.txt` and `src/core/util.h`, then push a tag such as `v1.2.1`. GitHub builds the app, runs the tests and publishes the release.
+Update `docs/release-notes.md` and the version in `res/app.rc`, `CMakeLists.txt` and `src/core/util.h`, then push a tag such as `v1.3.1`. GitHub builds the app, runs the tests and publishes the release.
 
 ## Licence
 

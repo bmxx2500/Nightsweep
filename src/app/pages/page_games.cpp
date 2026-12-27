@@ -10,15 +10,15 @@ using namespace ui;
 
 void GamesPage(App& a) {
     Heading("Games and apps",
-            "See what takes the most space and what you've stopped using. Uninstalling opens Steam, Epic or Windows, "
-            "which asks you first.");
-    if (!a.gamesDone) {
-        NeedScan(a, "Scan to list your games and apps.");
-        return;
-    }
+            "See what takes the most space and what you've stopped using. Uninstalling opens the store or the app's "
+            "own uninstaller.");
     static const char* names[] = {"Games", "Apps"};
     a.tab = std::min(a.tab, 1);
     Tabs(names, 2, &a.tab);
+    if (a.tab == 0 ? !a.gamesDone : a.programs.empty()) {  // Debloat also lists apps, without a full scan
+        NeedScan(a, "Scan to list your games and apps.");
+        return;
+    }
     if (a.tab == 0) {
         if (a.games.empty()) {
             Text("No Steam, Epic or GOG games found.", kMuted);
@@ -64,9 +64,9 @@ void GamesPage(App& a) {
         }
     } else {
         ImGui::SameLine();
-        Right(230 * S);
-        if (Button("Uninstall in Windows Settings", false, 230 * S)) Open(L"ms-settings:appsfeatures");
-        if (Table("apps", {{"App", 0}, {"Made by", 220}, {"Size", 90}, {"Installed", 130}})) {
+        Right(180 * S);
+        if (Button("Windows app settings", false, 180 * S)) Open(L"ms-settings:appsfeatures");
+        if (Table("apps", {{"App", 0}, {"Made by", 190}, {"Size", 80}, {"Installed", 120}, {"##u", 80}})) {
             ImGuiListClipper c;
             c.Begin((int)a.programs.size());
             while (c.Step())
@@ -81,6 +81,12 @@ void GamesPage(App& a) {
                     Text(p.size ? Bytes(p.size).c_str() : "Not given", p.size ? kText : kMuted);
                     ImGui::TableNextColumn();
                     Text(p.days < 0 ? "Not given" : Ago(NowTicks() - p.days * kDay).c_str(), kMuted);
+                    ImGui::TableNextColumn();
+                    ImGui::PushID(i);
+                    ImGui::BeginDisabled(a.busy);
+                    if (!p.uninstall.empty() && Link("Uninstall")) AskUninstall(a, p);
+                    ImGui::EndDisabled();
+                    ImGui::PopID();
                 }
             ImGui::EndTable();
         }
