@@ -15,6 +15,7 @@ void App::Init(HWND h) {
     startup = StartupApps();
     tweaks = Tweaks();
     drives = Drives();
+    rig = ThisPc();
     Sample();
     std::fill(std::begin(mem), std::end(mem), mem[59]);
 }
@@ -185,11 +186,11 @@ void App::Draw() {
         const char *g, *n;
     };
 
-    static const N nav[] = {
-        {0, iHome, "Overview"},       {6, iInfo, "System info"}, {1, iClean, "Clean-up"}, {2, iDisk, "Storage"},
-        {3, iGame, "Games and apps"}, {4, iPower, "Startup"},    {5, iBoost, "Boost"},    {7, iLog, "Logs"}};
+    static const N nav[] = {{0, iHome, "Overview"}, {6, iInfo, "System info"},    {1, iClean, "Clean-up"},
+                            {2, iDisk, "Storage"},  {3, iGame, "Games and apps"}, {4, iPower, "Startup"},
+                            {5, iBoost, "Boost"},   {8, iCart, "Upgrades"},       {7, iLog, "Logs"}};
     auto js = Bytes(JunkSize(*this, false));
-    static int tabs[8];
+    static int tabs[9];
     for (auto& i : nav)
         if (NavItem(i.g, i.n, page == i.p, i.p == 1 && junkDone ? js.c_str() : nullptr) && page != i.p) {
             tabs[page] = tab;
@@ -248,6 +249,9 @@ void App::Draw() {
         case 7:
             Logs(*this);
             break;
+        case 8:
+            Upgrades(*this);
+            break;
         default:
             Boost(*this);
     }
@@ -259,7 +263,9 @@ void App::Draw() {
     ImGui::SetCursorPos({0, 0});
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::SetCursorPos({vp->Size.x - 138 * S, 0});
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, kBg);  // so a scrolled page passes behind the buttons
     ImGui::BeginChild("bar", {138 * S, 36 * S});
+    ImGui::PopStyleColor();
     TitleButtons(*this, 138 * S);
     gDragRight = vp->Size.x - 138 * S;
     ImGui::EndChild();

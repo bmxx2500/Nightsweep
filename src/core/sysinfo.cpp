@@ -54,41 +54,40 @@ static void Processor(InfoCard& c) {
     }
 }
 
-static void Memory(InfoCard& c) {
-    ULONGLONG kb = 0;
-    GetPhysicallyInstalledSystemMemory(&kb);
-    if (kb) c.rows.push_back({"Installed", Bytes(kb * 1024)});
-    // The PC's own hardware table lists each memory stick.
+Hardware ReadHardware() {
+    Hardware h;
     UINT n = GetSystemFirmwareTable('RSMB', 0, nullptr, 0);
     std::vector<BYTE> b(n);
-    if (n < 8 || GetSystemFirmwareTable('RSMB', 0, b.data(), n) != n) return;
-    int sticks = 0, slots = 0;
-    unsigned speed = 0;
-    std::string type;
+    if (n < 8 || GetSystemFirmwareTable('RSMB', 0, b.data(), n) != n) return h;
     for (size_t i = 8; i + 4 <= n;) {
         BYTE t = b[i], len = b[i + 1];
         if (len < 4 || i + len > n) break;
         auto w = [&](size_t o) { return o + 2 <= len ? unsigned(b[i + o] | b[i + o + 1] << 8) : 0u; };
-        if (t == 17) {
-            slots++;
+        if (t == 3 && len > 5) {  // the case
+            int k = b[i + 5] & 0x7F;
+            for (int x : {8, 9, 10, 11, 14, 30, 31, 32}) h.laptop |= k == x;
+        }
+        if (t == 17) {  // a memory slot
+            h.slots++;
             if (w(0x0C)) {
-                sticks++;
-                if (auto s = w(0x20) ? w(0x20) : w(0x15)) speed = speed ? std::min(speed, s) : s;
+                h.sticks++;
+                if (len > 0x0E) h.sodimm |= b[i + 0x0E] == 0x0D;
+                if (auto s = w(0x20) ? w(0x20) : w(0x15)) h.speed = h.speed ? std::min(h.speed, s) : s;
                 if (len > 0x12) switch (b[i + 0x12]) {
                         case 0x18:
-                            type = "DDR3";
+                            h.memoryType = "DDR3";
                             break;
                         case 0x1A:
-                            type = "DDR4";
+                            h.memoryType = "DDR4";
                             break;
                         case 0x1E:
-                            type = "LPDDR4";
+                            h.memoryType = "LPDDR4";
                             break;
                         case 0x22:
-                            type = "DDR5";
+                            h.memoryType = "DDR5";
                             break;
                         case 0x23:
-                            type = "LPDDR5";
+                            h.memoryType = "LPDDR5";
                             break;
                     }
             }
@@ -97,9 +96,17 @@ static void Memory(InfoCard& c) {
         while (i + 1 < n && (b[i] || b[i + 1])) i++;
         i += 2;
     }
-    if (!type.empty() || speed)
-        c.rows.push_back({"Type", Trim(type + (speed ? " at " + std::to_string(speed) + " MT/s" : ""))});
-    if (slots) c.rows.push_back({"Slots used", std::to_string(sticks) + " of " + std::to_string(slots)});
+    return h;
+}
+
+static void Memory(InfoCard& c) {
+    ULONGLONG kb = 0;
+    GetPhysicallyInstalledSystemMemory(&kb);
+    if (kb) c.rows.push_back({"Installed", Bytes(kb * 1024)});
+    auto h = ReadHardware();
+    if (!h.memoryType.empty() || h.speed)
+        c.rows.push_back({"Type", Trim(h.memoryType + (h.speed ? " at " + std::to_string(h.speed) + " MT/s" : ""))});
+    if (h.slots) c.rows.push_back({"Slots used", std::to_string(h.sticks) + " of " + std::to_string(h.slots)});
 }
 
 static void Graphics(InfoCard& c) {
@@ -156,6 +163,12 @@ static std::string DiskKind(wchar_t letter, std::string& model) {
         kind = s.IncursSeekPenalty ? "Hard drive" : nvme ? "NVMe SSD" : "SSD";
     CloseHandle(h);
     return kind;
+}
+
+bool WindowsOnHardDrive() {
+    std::string model;
+    auto w = Env(L"SystemDrive");
+    return !w.empty() && DiskKind(w[0], model) == "Hard drive";
 }
 
 std::vector<InfoCard> SystemInfo() {

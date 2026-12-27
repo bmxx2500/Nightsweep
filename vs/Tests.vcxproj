@@ -68,6 +68,7 @@
     <ClCompile Include="..\src\core\sysinfo.cpp"></ClCompile>
     <ClCompile Include="..\src\core\history.cpp"></ClCompile>
     <ClCompile Include="..\src\core\important.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\parts.cpp"></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\core\util.h" />
@@ -79,6 +80,7 @@
     <ClInclude Include="..\src\core\sysinfo.h" />
     <ClInclude Include="..\src\core\history.h" />
     <ClInclude Include="..\src\core\important.h" />
+    <ClInclude Include="..\src\core\parts.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

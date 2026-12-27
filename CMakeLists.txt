@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Nightsweep VERSION 1.0.1 LANGUAGES CXX RC)
+project(Nightsweep VERSION 1.2.0 LANGUAGES CXX RC)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")   # one exe, no extra installs
@@ -21,7 +21,8 @@ add_library(core STATIC
   src/core/tweaks.cpp
   src/core/sysinfo.cpp
   src/core/history.cpp
-  src/core/important.cpp)
+  src/core/important.cpp
+  src/core/parts.cpp)
 target_include_directories(core PUBLIC src/core)
 target_compile_options(core PRIVATE /W4)
 target_link_libraries(core PUBLIC shell32 ole32 advapi32 user32 powrprof bcrypt shlwapi dxgi)
@@ -39,6 +40,7 @@ add_executable(Nightsweep WIN32
   src/app/pages/page_boost.cpp
   src/app/pages/page_system.cpp
   src/app/pages/page_logs.cpp
+  src/app/pages/page_upgrades.cpp
   res/app.rc)
 target_compile_options(Nightsweep PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/W4>)
 target_link_libraries(Nightsweep PRIVATE core imgui windowscodecs)

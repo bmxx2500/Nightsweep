@@ -3,6 +3,7 @@
 #include "games.h"
 #include "history.h"
 #include "important.h"
+#include "parts.h"
 #include "startup.h"
 #include "storage.h"
 #include "sysinfo.h"
@@ -42,6 +43,8 @@ struct App {
     bool extrasDone = false;
     std::vector<InfoCard> info;
     std::vector<Busy> busiest;
+    Rig rig;
+    int rigCpu = -1, rigGpu = -1;  // another PC chosen on the Upgrades page, or -1 for this one
     History history;
     int tempDays = 3;
     std::vector<Game> games;

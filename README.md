@@ -19,7 +19,12 @@ A purple and black PC optimiser for Windows. It finds junk, big files and games 
 | **Games and apps** | Steam, Epic and GOG games by size, and when you last played your Steam games |
 | **Startup** | Choose which apps open with Windows |
 | **Boost** | Game Mode, power plan and other settings you can switch back, plus restore points and Windows repair |
+| **Upgrades** | Parts that fit your PC, an FPS graph for eight games, and links to buy them new |
 | **Logs** | Everything it has cleared, moved or changed |
+
+![The Upgrades page comparing FPS for an i5-9400F with an RTX 2060 and an RTX 5060](docs/images/upgrades.png)
+
+FPS figures are estimates worked out from [TechSpot](https://www.techspot.com/bestof/cpu-value-24-25/) and [Tom's Hardware](https://www.tomshardware.com/reviews/gpu-hierarchy,4388.html) tests. The numbers and how they're used are in [`src/core/parts.cpp`](src/core/parts.cpp).
 
 | Boost | Logs (example data) |
 |---|---|
@@ -71,7 +76,7 @@ To change what Clean-up can clear, start with the `kSpots` table in [`src/core/c
 
 ## Publish a new version
 
-Update `docs/release-notes.md` and the version in `res/app.rc`, `CMakeLists.txt` and `src/core/util.h`, then push a tag such as `v1.0.2`. GitHub builds the app, runs the tests and publishes the release.
+Update `docs/release-notes.md` and the version in `res/app.rc`, `CMakeLists.txt` and `src/core/util.h`, then push a tag such as `v1.2.1`. GitHub builds the app, runs the tests and publishes the release.
 
 ## Licence
 

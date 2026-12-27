@@ -207,6 +207,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             }
             AskDelete(app, v);
         }
+        if (a == L"--rig") {  // processor|graphics card
+            auto v = U8(argv[i + 1]);
+            auto cut = v.find('|');
+            if (auto* c = FindCpu(v.substr(0, cut))) app.rigCpu = int(c - kCpus.data());
+            if (auto* g = FindGpu(v.substr(cut + 1))) app.rigGpu = int(g - kGpus.data());
+        }
         if (a == L"--log") app.history = History(argv[i + 1]);
         if (a == L"--tab") app.tab = _wtoi(argv[i + 1]);
         if (a == L"--scan" && argv[i + 1][0] == L'1') app.ScanAll();
@@ -258,9 +264,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             size_t c = settle / 20;
             int k = settle % 20;
             if (c >= 1 && c <= clicks.size()) {
-                io.AddMousePosEvent(clicks[c - 1].x * ui::S, clicks[c - 1].y * ui::S);
-                if (k == 5) io.AddMouseButtonEvent(0, true);
-                if (k == 8) io.AddMouseButtonEvent(0, false);
+                auto& to = clicks[c - 1];
+                bool wheel = to.x < 0;  // -1,20 scrolls down 20 steps
+                io.AddMousePosEvent((wheel ? 240 : to.x) * ui::S, (wheel ? 300 : to.y) * ui::S);
+                if (k == 5 && wheel) io.AddMouseWheelEvent(0, -to.y);
+                if (k == 5 && !wheel) io.AddMouseButtonEvent(0, true);
+                if (k == 8 && !wheel) io.AddMouseButtonEvent(0, false);
             }
         }
 #endif

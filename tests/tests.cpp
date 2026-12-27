@@ -4,6 +4,7 @@
 #include "games.h"
 #include "history.h"
 #include "important.h"
+#include "parts.h"
 #include "startup.h"
 #include "storage.h"
 #include "sysinfo.h"
@@ -145,6 +146,95 @@ int wmain(int argc, wchar_t** argv) {
     OK("won't remove a folder with a file or link in it",
        !RemoveEmpty((E / "mix").wstring()) && !RemoveEmpty((E / "linked").wstring()) &&
            fs::exists(E / "mix/file.txt") && fs::exists(keep / "photo.jpg"));
+    // Parts: recognised from the names Windows gives them
+    auto cpu = [](const char* n) { return std::string(FindCpu(n) ? FindCpu(n)->name : ""); };
+    auto gpu = [](const char* n, uint64_t gb = 0) {
+        return std::string(FindGpu(n, gb << 30) ? FindGpu(n, gb << 30)->name : "");
+    };
+    OK("knows an i5-9400F", cpu("Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz") == "i5-9400F");
+    OK("treats an i5-9400 the same", cpu("Intel(R) Core(TM) i5-9400 CPU @ 2.90GHz") == "i5-9400F");
+    OK("treats a KF like a K", cpu("Intel(R) Core(TM) i7-9700KF CPU @ 3.60GHz") == "i7-9700K");
+    OK("tells a 5800X3D from a 5800X", cpu("AMD Ryzen 7 5800X3D 8-Core Processor") == "Ryzen 7 5800X3D" &&
+                                           cpu("AMD Ryzen 7 5800X 8-Core Processor") == "Ryzen 7 5800X");
+    OK("knows a Core Ultra", cpu("Intel(R) Core(TM) Ultra 7 265K") == "Ultra 7 265K");
+    OK("doesn't guess a laptop processor", cpu("12th Gen Intel(R) Core(TM) i5-12450H").empty());
+    OK("tells a 3060 Ti from a 3060",
+       gpu("NVIDIA GeForce RTX 3060 Ti") == "RTX 3060 Ti" && gpu("NVIDIA GeForce RTX 3060") == "RTX 3060");
+    OK("uses memory to tell cards apart", gpu("NVIDIA GeForce RTX 5060 Ti", 16) == "RTX 5060 Ti 16GB" &&
+                                              gpu("NVIDIA GeForce RTX 5060 Ti", 8) == "RTX 5060 Ti 8GB");
+    OK("doesn't take a laptop chip for a card", gpu("NVIDIA GeForce RTX 3050 Laptop GPU").empty());
+    OK("a laptop chip scores below the card", LaptopGpu("NVIDIA GeForce RTX 3050 Laptop GPU").score < 40 &&
+                                                  LaptopGpu("NVIDIA GeForce RTX 3050 Laptop GPU").score > 25);
+
+    // Only parts that fit
+    auto ups = [](const char* n, const char* board) {
+        std::string o;
+        for (auto* c : CpuUpgrades(*FindCpu(n), board)) o += std::string(c->name) + ",";
+        return o;
+    };
+    bool fits = true;
+    for (auto& c : kCpus)
+        for (auto* u : CpuUpgrades(c, "")) fits &= !strcmp(u->socket, c.socket) && u->score > c.score;
+    OK("every processor offered fits the socket and is faster", fits);
+    auto nine = ups("i5-9400F", "PRIME B365M-A");
+    OK("an i5-9400F is offered an i7-9700K", nine.find("i7-9700K,") != std::string::npos);
+    OK("but not a 7th or 10th generation chip",
+       nine.find("7700") == std::string::npos && nine.find("-10") == std::string::npos);
+    OK("B460 boards aren't offered 11th generation",
+       ups("i5-10400F", "PRIME B460M-A").find("-11") == std::string::npos &&
+           ups("i5-10400F", "PRIME B560M-A").find("-11") != std::string::npos);
+    OK("the fastest chip has nothing above it", ups("Ryzen 7 9850X3D", "").empty());
+    bool current = true;
+    for (auto* g : GpuUpgrades(*FindGpu("RTX 2060"))) current &= g->watts > 0 && g->floor > 0;
+    OK("only cards still on sale are offered", current);
+
+    // FPS estimates against published results, nearly all of them not used to make the curves
+    struct Real {
+        const char *game, *cpu, *gpu;
+        float fps;
+    };
+
+    for (auto& x : std::vector<Real>{{"Counter-Strike 2", "Ryzen 7 9800X3D", "RTX 4060", 381},
+                                     {"Counter-Strike 2", "i5-12400F", "RTX 4090", 331},
+                                     {"Cyberpunk 2077", "Ryzen 7 9800X3D", "RTX 4060", 78},
+                                     {"Cyberpunk 2077", "Ryzen 7 9800X3D", "RTX 5060", 100},
+                                     {"Cyberpunk 2077", "i5-14600K", "RTX 4090", 160},
+                                     {"Hogwarts Legacy", "Ryzen 7 9800X3D", "RTX 5060", 101},
+                                     {"Hogwarts Legacy", "Ryzen 5 7600", "RTX 4090", 111},
+                                     {"Space Marine 2", "Ryzen 7 9800X3D", "RTX 4060", 81},
+                                     {"Space Marine 2", "i7-12700K", "RTX 4090", 97},
+                                     {"Starfield", "Ryzen 7 9800X3D", "RTX 5060", 55},
+                                     {"Starfield", "Ryzen 5 7600", "RTX 4090", 98},
+                                     {"Rainbow Six Siege X", "Ryzen 5 5600", "RTX 5080", 282},
+                                     {"Rainbow Six Siege X", "Ryzen 7 5800X3D", "RX 9070", 301},
+                                     {"Marvel Rivals", "Ryzen 5 7600X", "RTX 5090", 175},
+                                     {"Marvel Rivals", "Ryzen 5 5600", "RX 9060 XT 16GB", 115},
+                                     {"Kingdom Come 2", "Ryzen 5 7600X", "RTX 5080", 257}}) {
+        const Gpu* g = nullptr;
+        for (auto& y : kGpus)
+            if (!strcmp(y.name, x.gpu)) g = &y;
+        for (auto& t : kGameTests)
+            if (!strcmp(t.name, x.game)) {
+                float e = Fps(t, (float)FindCpu(x.cpu)->score, *g, false);
+                OK(std::string(x.game) + " with " + x.cpu + " and " + x.gpu + ": estimate " + std::to_string((int)e) +
+                       ", measured " + std::to_string((int)x.fps),
+                   std::abs(e / x.fps - 1) < .2f);
+            }
+    }
+    bool sane = true;
+    for (auto& t : kGameTests)
+        for (auto& g : kGpus) {
+            sane &= Fps(t, 206, g, true) <= Fps(t, 206, g, false) + .01f;
+            sane &= Fps(t, 85, g, false) <= Fps(t, 206, g, false);
+            sane &= Fps(t, 119, g, false) > 0;
+        }
+    OK("a faster part or lower resolution never lowers FPS", sane);
+    auto links = ShopLinks(PartKind::Processor, "Intel Core i7-9700K & more", 60);
+    OK("shop links are for new parts, cheapest first",
+       links[0].url ==
+           "https://www.ebay.co.uk/sch/164/i.html?_nkw=Intel+Core+i7-9700K+more&LH_ItemCondition=1000&LH_BIN=1&"
+           "LH_PrefLoc=1&_sop=15&_udlo=60");
+
     // Important files: each one must be spotted, with a reason that fits
     auto why = [&](const std::wstring& x) { return WhyImportant(x).value_or(""); };
     auto PF = Env(L"ProgramFiles");

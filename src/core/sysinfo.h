@@ -13,6 +13,17 @@ struct Busy {
     int count = 0;
 };
 
+// From the PC's own hardware table
+struct Hardware {
+    bool laptop = false, sodimm = false;
+    int sticks = 0, slots = 0;
+    unsigned speed = 0;
+    std::string memoryType;
+};
+
+Hardware ReadHardware();
+bool WindowsOnHardDrive();
+
 std::vector<InfoCard> SystemInfo();  // no user name, PC name or serial numbers, so it is safe to share
 std::string InfoText(const std::vector<InfoCard>& c);
 std::string Uptime();
