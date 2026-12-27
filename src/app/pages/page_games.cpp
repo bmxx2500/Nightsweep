@@ -84,7 +84,12 @@ void GamesPage(App& a) {
                     ImGui::TableNextColumn();
                     ImGui::PushID(i);
                     ImGui::BeginDisabled(a.busy);
-                    if (!p.uninstall.empty() && Link("Uninstall")) AskUninstall(a, p);
+                    if (!p.uninstall.empty() && Link("Uninstall")) {
+                        if (p.name == "Microsoft Edge")
+                            a.page = 9;  // it refuses the ordinary way, so Debloat has its own
+                        else
+                            AskUninstall(a, p);
+                    }
                     ImGui::EndDisabled();
                     ImGui::PopID();
                 }
