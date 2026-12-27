@@ -8,6 +8,7 @@
 #include "laptop.h"
 #include "library.h"
 #include "online.h"
+#include "tools.h"
 #include "media.h"
 #include "misc.h"
 #include "parts.h"
@@ -183,19 +184,80 @@ static void Pictures(const fs::path& T) {
         OK(std::string(sc.name) + " can be filtered",
            std::any_of(kStyles.begin(), kStyles.end(), [&](auto* k) { return !strcmp(k, sc.style); }));
 
-    // Tidying up only removes this app's own older downloads
-    auto realLocal = Env(L"LOCALAPPDATA");
-    SetEnvironmentVariableW(L"LOCALAPPDATA", (T / "walllocal").c_str());
-    auto kept = T / "walllocal/Nightsweep/Wallpapers";
-    Put(kept / "bb000000-1111-2222-3333-444444444444.jpg", "x");
-    Put(kept / "bb110000-1111-2222-3333-444444444444.jpg", "x");
-    Put(kept / "my holiday.jpg", "x");
-    OK("knows where downloads go", !list.empty() && fs::exists(OnlineWalls::FullFile(list[0])));
-    if (!list.empty()) OnlineWalls::Tidy(OnlineWalls::FullFile(list[0]));
-    OK("keeps the current download and other files",
-       fs::exists(kept / "bb110000-1111-2222-3333-444444444444.jpg") && fs::exists(kept / "my holiday.jpg") &&
-           !fs::exists(kept / "bb000000-1111-2222-3333-444444444444.jpg"));
+    // Downloads go in a folder on the main drive, which is a dummy one here
+    auto realDrive = Env(L"SystemDrive"), realLocal = Env(L"LOCALAPPDATA");
+    auto drive = T / "walldrive", spare = T / "walllocal";
+    fs::remove_all(drive);
+    fs::create_directories(drive);
+    fs::create_directories(spare);
+    SetEnvironmentVariableW(L"SystemDrive", drive.c_str());
+    SetEnvironmentVariableW(L"LOCALAPPDATA", spare.c_str());
+    OK("doesn't make the downloads folder just by looking", DownloadFolder() == drive.wstring() + L"\\NightSweep" &&
+                                                                Downloads().empty() &&
+                                                                !fs::exists(drive / "NightSweep"));
+    OK("makes the downloads folder when needed", fs::is_directory(DownloadFolder(true)));
+    if (list.size() == 2) {
+        auto one = OnlineWalls::FullFile(list[0]), two = OnlineWalls::FullFile(list[1]);
+        OK("gives downloads readable names", one == DownloadFolder() + L"\\Call of Duty - Test Ops (bb110000).jpg" &&
+                                                 two == DownloadFolder() + L"\\My Odd} Game - Part 2 (cc110000).png");
+        OK("reads the name back", NiceName(one) == "Call of Duty - Test Ops" &&
+                                      SortGame(NiceName(one)).first == "Call of Duty" &&
+                                      NiceName(L"C:\\a\\Trip (2024).jpg") == "Trip (2024)");
+        auto odd = list[0];
+        odd.name = "..\\..\\a/b*?" + std::string(300, 'x');
+        auto path = fs::path(OnlineWalls::FullFile(odd));
+        OK("a strange name can't leave the folder",
+           path.parent_path() == fs::path(DownloadFolder()) && path.filename().wstring().size() < 110);
+        Put(one, "x");
+    }
+    Put(drive / "NightSweep/clip.mp4", "x");
+    Put(drive / "NightSweep/notes.txt", "x");
+    auto have = Downloads();
+    OK("lists pictures and videos only",
+       have.size() == 2 && std::none_of(have.begin(), have.end(), [](auto& f) { return f.file.ends_with(L".txt"); }));
+    fs::remove_all(drive);
+    Put(drive / "NightSweep", "a file is in the way");
+    OK("uses another folder if it has to", DownloadFolder(true) == spare.wstring() + L"\\Nightsweep\\Downloads");
+    SetEnvironmentVariableW(L"SystemDrive", realDrive.c_str());
     SetEnvironmentVariableW(L"LOCALAPPDATA", realLocal.c_str());
+
+    WallSettings turn;
+    std::vector<std::wstring> three{L"C:\\1.jpg", L"C:\\2.mp4", L"C:\\3.png"};
+    turn.scene = (int)kScenes.size() - 1;
+    OK("scenes go round", NextWall(turn, {}) && turn.scene == 0);
+    turn.from = kFromDownloads;
+    OK("changes to a download", NextWall(turn, three) && turn.scene == kArt && turn.file == three[0]);
+    OK("changes to a video", NextWall(turn, three) && turn.scene == kFile && turn.file == three[1]);
+    NextWall(turn, three);
+    OK("downloads go round", NextWall(turn, three) && turn.file == three[0]);
+    OK("stays put with nothing to change to", !NextWall(turn, {}) && !NextWall(turn, {three[0]}));
+
+    // Connection test, with made-up results
+    auto results = PingTargets();
+    OK("knows what to test", results.size() == 3 && results[1].address && results[2].address);
+    results[0].address = 1;
+    auto advise = [&](std::vector<int> router, std::vector<int> net) {
+        results[0].times = router;
+        results[1].times = results[2].times = net;
+        return PingAdvice(results);
+    };
+    OK("works out ping", (advise({1, 1}, {10, 20, -1, 30}),
+                          results[1].Average() == 20 && results[1].Lost() == 25 && results[1].Jitter() == 10));
+    OK("spots a good connection", advise({1, 2, 1}, {12, 13, 12}).starts_with("Great"));
+    OK("mentions spikes", advise({1, 1}, {10, 20, 10, 20}).find("spikes") != std::string::npos);
+    OK("spots a weak Wi-Fi link", advise({40, 90, 20}, {60, 99, 50}).find("your router") != std::string::npos);
+    OK("spots lost messages", advise({1, 1}, {12, -1, 12}).find("lost") != std::string::npos);
+    OK("doesn't blame a silent router", advise({-1, -1}, {12, 12}).starts_with("Great"));
+    OK("spots being offline", advise({1, 1}, {-1, -1}).starts_with("Nothing"));
+    OK("a missing address counts as lost", PingOnce(0) == -1);
+    OK("can reach this PC", PingOnce(0x0100007F) >= 0);
+    if (Env(L"GITHUB_ACTIONS") == L"true" && GetShellWindow()) {
+        DWORD before = 0, after = 0;
+        GetWindowThreadProcessId(GetShellWindow(), &before);
+        OK("restarts File Explorer",
+           RestartExplorer() && GetWindowThreadProcessId(GetShellWindow(), &after) && after != before);
+        std::cout << "NOTE restarted File Explorer for real\n";
+    }
     Put(T / "wall/bad.gif", "not a picture");
     OK("refuses a broken file", !OpenMedia((T / "wall/bad.gif").wstring(), dev.Get(), ctx.Get(), why) && !why.empty());
     OK("refuses a missing file",

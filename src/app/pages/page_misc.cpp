@@ -4,6 +4,7 @@
 #include "media.h"
 #include "online.h"
 #include "painter.h"
+#include "tools.h"
 #include "wallpaper.h"
 
 #include <imgui_internal.h>
@@ -13,6 +14,7 @@
 #include <cmath>
 #include <future>
 #include <map>
+#include <random>
 
 using namespace ui;
 
@@ -67,7 +69,10 @@ static ImTextureID Preview(int scene, const std::wstring& file, bool moving) {
     }
     double want = 20 + (moving ? clock : 0);
     if (t.shown < 0 || (moving && want != t.shown)) {
+        std::string why;
+        if (scene < 0 && !t.media) t.media = OpenMedia(file, Graphics(), GraphicsContext(), why);
         auto* m = t.media.get();
+        if (scene < 0 && !m) return (ImTextureID)(intptr_t)t.view.Get();  // it has been deleted since
         if (m) m->Update(want);
         if (!m)
             painter->DrawScene(scene, want, t.target.Get(), kThumbW, kThumbH);
@@ -76,6 +81,7 @@ static ImTextureID Preview(int scene, const std::wstring& file, bool moving) {
         else
             painter->DrawPicture(m->view.Get(), m->w, m->h, t.target.Get(), kThumbW, kThumbH);
         t.shown = want;
+        if (m && m->w > 1000 && !moving) t.media.reset();  // full-size pictures take a lot of memory
     }
     return (ImTextureID)(intptr_t)t.view.Get();
 }
@@ -145,10 +151,10 @@ static bool Chips(const char** now) {
 }
 
 // A few choices side by side. True when a different one is picked.
-static bool Choice(const char* id, std::initializer_list<std::pair<const char*, int>> all, int* now) {
+static bool Choice(const char* id, std::initializer_list<std::pair<const char*, int>> all, int* now, float wide = 76) {
     auto* d = ImGui::GetWindowDrawList();
     bool changed = false;
-    float each = 76 * S, h = 32 * S;
+    float each = wide * S, h = 32 * S;
     ImGui::PushID(id);
     ImVec2 at = ImGui::GetCursorScreenPos();
     d->AddRectFilled(at, {at.x + each * all.size(), at.y + h}, kUp, 8 * S);
@@ -250,7 +256,13 @@ static void Wallpaper(App& a) {
     static int show = 12;
     static OnlineWalls online(a.wnd);
     static const wchar_t kKey[] = L"Software\\Nightsweep\\Wallpaper";
-    static bool asked = false, counted = false;
+    static bool asked = false, counted = false, moved = false, allSaved = false;
+    static std::vector<FoundWall> saved;
+    static double look = 0;
+    if (ImGui::GetTime() > look) {  // you can add or delete files in the folder yourself
+        saved = Downloads();
+        look = ImGui::GetTime() + 3;
+    }
     if (looking.valid() && looking.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         mineArt = looking.get();
         counted = false;
@@ -284,7 +296,26 @@ static void Wallpaper(App& a) {
             set.scene = kArt;
             set.file = file;
             start();
-            OnlineWalls::Tidy(file);
+            look = 0;
+            a.Log({0, "Downloaded", U8(file)});
+        }
+    }
+
+    // Version 1.6 kept downloads out of sight, so bring them to the new folder
+    if (state == OnlineWalls::Ready && !moved && !JustLooking()) {
+        moved = true;
+        for (auto& o : online.List()) {
+            auto old = OnlineWalls::OldFile(o), to = OnlineWalls::FullFile(o);
+            if (GetFileAttributesW(old.c_str()) == INVALID_FILE_ATTRIBUTES) continue;
+            DownloadFolder(true);
+            to = OnlineWalls::FullFile(o);
+            if (!CopyFileW(old.c_str(), to.c_str(), TRUE) && GetLastError() != ERROR_FILE_EXISTS) continue;
+            if (Lower(set.file) == Lower(old)) {
+                set.file = to;
+                WallRunning() ? start() : SaveWall(set);
+            }
+            DeleteFileW(old.c_str());
+            look = 0;
         }
     }
 
@@ -318,6 +349,11 @@ static void Wallpaper(App& a) {
     }
     changed |= Chips(&style);
     if (changed) show = 12;
+    bool surprise = Button("Surprise me", false);
+    ImGui::SameLine();
+    ImGui::AlignTextToFramePadding();
+    Text("Picks one at random from what's showing.", kMuted, nullptr, 15);
+    std::vector<std::function<void()>> options;
     EndCard();
 
     bool any = find[0] || !game.empty() || style;
@@ -346,6 +382,12 @@ static void Wallpaper(App& a) {
         if (!fits(f.name, g, s)) continue;
         if (first) title("Your games");
         first = false;
+        if (surprise)
+            options.push_back([&set = set, &start, &f] {
+                set.scene = kArt;
+                set.file = f.file;
+                start();
+            });
         place();
         ImGui::PushID(&f);
         if (WallCard("f", f.name, "Moving artwork from your Steam library", kArt, f.file,
@@ -357,11 +399,42 @@ static void Wallpaper(App& a) {
         ImGui::PopID();
     }
 
+    int kept = 0;
+    for (auto& f : saved) {
+        auto [g, s] = SortGame(f.name);
+        if (!fits(f.name, g, s)) continue;
+        if (!kept) title("Downloaded");
+        if (++kept > across && !allSaved) continue;
+        place();
+        ImGui::PushID(U8(f.file).c_str());
+        bool still = IsStill(f.file);
+        int kind = still ? kArt : kFile;
+        if (WallCard("d", f.name, still ? "Picture on this PC" : "Video or GIF on this PC", kind, still ? f.file : L"",
+                     set.scene < 0 && Lower(set.file) == Lower(f.file), w)) {
+            set.scene = kind;
+            set.file = f.file;
+            start();
+        }
+        ImGui::PopID();
+    }
+    if (kept) {
+        if (Button("Open the folder", false)) Open(DownloadFolder());
+        if (kept > across) {
+            ImGui::SameLine();
+            if (Button(allSaved ? "Show fewer" : ("Show all " + std::to_string(kept)).c_str(), false))
+                allSaved = !allSaved;
+        }
+    }
+
     if (state == OnlineWalls::Ready) {
         int found = 0;
         for (auto& o : online.List()) {
             if (!fits(o.name, o.game, o.style)) continue;
             if (!found) title("Online");
+            if (surprise)
+                options.push_back([&o] {
+                    if (!JustLooking()) online.Pick(o);
+                });
             if (++found > show) continue;
             place();
             ImGui::PushID(&o);
@@ -405,27 +478,36 @@ static void Wallpaper(App& a) {
         if (!game.empty() || !fits(s.name, s.about, s.style)) continue;
         if (first) title("Animated scenes");
         first = false;
+        if (surprise)
+            options.push_back([&set = set, &start, i] {
+                set.scene = i;
+                start();
+            });
         place();
         if (WallCard(s.name, s.name, s.about, i, {}, set.scene == i, w)) {
             set.scene = i;
             start();
         }
     }
+    if (!options.empty()) {
+        static std::mt19937 dice(std::random_device{}());
+        options[dice() % options.size()]();
+    }
     if (any && !shown) Wrapped("Nothing matches. Try a different game or style.");
 
     if (!any) {
         title("Your own");
         place();
-        bool mine = set.scene == kFile;
-        auto ext = Lower(PathFindExtensionW(set.file.c_str()));
-        bool still =
-            ext == L".gif" || ext == L".png" || ext == L".jpg" || ext == L".jpeg" || ext == L".bmp" || ext == L".webp";
+        auto same = [&](const std::vector<FoundWall>& v) {
+            return std::any_of(v.begin(), v.end(), [&](auto& f) { return Lower(f.file) == Lower(set.file); });
+        };
+        bool mine = set.scene < 0 && !same(saved) && !same(mineArt);
         if (WallCard("own", "Choose a file", mine ? U8(PathFindFileNameW(set.file.c_str())) : "A video, GIF or picture",
-                     kFile, mine && still ? set.file : L"", mine, w)) {
+                     IsStill(set.file) ? kArt : kFile, mine && IsStill(set.file) ? set.file : L"", mine, w)) {
             auto v = PickFiles(a.wnd, Pick::Wallpaper);
             if (!v.empty()) {
                 set.file = v[0];
-                set.scene = kFile;
+                set.scene = IsStill(v[0]) ? kArt : kFile;
                 start();
             }
         }
@@ -433,7 +515,9 @@ static void Wallpaper(App& a) {
     ImGui::PopStyleVar();
     BeginCard("findmore");
     Text("Find more", kText, bold);
-    Wrapped("Download a wallpaper from these sites, then pick it with Choose a file. GTA art comes from Rockstar.");
+    Wrapped(("Save a wallpaper from these sites in " + U8(DownloadFolder()) +
+             " and it shows up under Downloaded. GTA art comes from Rockstar.")
+                .c_str());
     for (auto& [name, url] : {std::pair{"GTA and Red Dead", L"https://www.rockstargames.com/downloads?collection=3"},
                               std::pair{"Pexels videos", L"https://www.pexels.com/search/videos/gaming%20background/"},
                               std::pair{"Pixabay videos", L"https://pixabay.com/videos/search/gaming%20background/"},
@@ -441,7 +525,7 @@ static void Wallpaper(App& a) {
         if (Button(name, false)) Open(url);
         ImGui::SameLine();
     }
-    ImGui::NewLine();
+    if (Button("Open the folder") && !JustLooking()) Open(DownloadFolder(true));
     EndCard();
 
     BeginCard("walloptions");
@@ -458,9 +542,28 @@ static void Wallpaper(App& a) {
         if (Choice("light", {{"Dark", 45}, {"Dim", 70}, {"Full", 100}}, &set.light)) apply();
     });
     ImGui::Separator();
-    Row("Change by itself", "Moves on to the next built-in scene.", 304 * S, [&] {
+    Row("Add movement to pictures", "Slow panning, sparks and light. Turn it off for a still picture.", 46 * S, [&] {
+        if (Toggle("motion", set.motion)) {
+            set.motion = !set.motion;
+            apply();
+        }
+    });
+    ImGui::Separator();
+    Row("Change by itself", "How often it moves on to the next wallpaper.", 304 * S, [&] {
         if (Choice("change", {{"Never", 0}, {"10 min", 10}, {"30 min", 30}, {"1 hour", 60}}, &set.change)) apply();
     });
+    if (set.change) {
+        ImGui::Separator();
+        Row("Change between",
+            set.from == kFromDownloads && saved.size() < 2 ? "Download at least two wallpapers first."
+            : set.from == kFromGames && mineArt.size() < 2 ? "Needs artwork for at least two Steam games."
+                                                           : "What it picks the next one from.",
+            342 * S, [&] {
+                if (Choice("from", {{"Scenes", kFromScenes}, {"Downloads", kFromDownloads}, {"Your games", kFromGames}},
+                           &set.from, 114))
+                    apply();
+            });
+    }
     ImGui::Separator();
     Row("Extra smooth", "60 pictures a second instead of 30. Uses about twice the power.", 46 * S, [&] {
         if (Toggle("smooth", set.smooth)) {
@@ -558,14 +661,107 @@ static void Timers(App& a) {
     EndCard();
 }
 
+static void Tools(App& a) {
+    static std::vector<PingTarget> results;  // guarded by a.m, like everything a job hands over
+    constexpr int kTimes = 30;
+    BeginCard("ping");
+    Text("Connection test for gaming", kText, head, 22);
+    Wrapped(
+        "Sends 30 tiny messages to your router, Cloudflare and Google, and times the replies. Takes about 10 seconds.");
+    size_t done = results.empty() ? 0 : results[1].times.size();
+    ImGui::BeginDisabled(a.busy);
+    if (Button(done ? "Test again" : "Test my connection")) {
+        results = PingTargets();
+        a.Start("Testing your connection", [&a](std::stop_token st) {
+            std::vector<uint32_t> to;
+            {
+                std::lock_guard l(a.m);
+                for (auto& t : results) to.push_back(t.address);
+            }
+            for (int i = 0; i < kTimes && !st.stop_requested(); i++) {
+                auto began = GetTickCount64();
+                std::vector<std::future<int>> all;  // together, so a slow one doesn't hold up the others
+                for (auto x : to) all.push_back(std::async(std::launch::async, [x] { return PingOnce(x); }));
+                std::vector<int> ms;
+                for (auto& f : all) ms.push_back(f.get());
+                {
+                    std::lock_guard l(a.m);
+                    for (size_t k = 0; k < ms.size(); k++) results[k].times.push_back(ms[k]);
+                }
+                PostMessageW(a.wnd, WM_NULL, 0, 0);
+                auto took = GetTickCount64() - began;
+                if (took < 300) Sleep(DWORD(300 - took));
+            }
+        });
+    }
+    ImGui::EndDisabled();
+    if (done) {
+        for (auto& t : results) {
+            ImGui::Separator();
+            bool silent = t.Lost() == 100;
+            char v[96];
+            snprintf(v, sizeof v, "%.0f ms   varies %.0f ms   %d%% lost", t.Average(), t.Jitter(), t.Lost());
+            std::string say = !silent ? v : &t == &results[0] ? "Doesn't answer tests" : "No reply";
+            float wide = body->CalcTextSizeA(18 * S, FLT_MAX, 0, say.c_str()).x;
+            Row(t.name, t.about, wide, [&] { Text(say.c_str(), silent ? kMuted : t.Lost() > 2 ? kAmber : kText); });
+        }
+        float line[kTimes]{};
+        auto& times = results[1].times;
+        int top = 40;
+        for (int t : times) top = std::max(top, t);
+        for (int i = 0; i < kTimes; i++) line[i] = i < (int)times.size() && times[i] > 0 ? (float)times[i] / top : 0;
+        Text(("Ping to Cloudflare, up to " + std::to_string(top) + " ms. Lower and flatter is better.").c_str(), kMuted,
+             nullptr, 15);
+        Graph(line, kTimes, 0, {ImGui::GetContentRegionAvail().x, 70 * S}, kVioletHi);
+        if (done >= kTimes) Text(PingAdvice(results).c_str(), kLilac, bold);
+    }
+    EndCard();
+
+    BeginCard("fixes");
+    auto tool = [&](const char* name, const char* about, const char* button, const std::function<void()>& run) {
+        Row(name, about, 110 * S, [&] {
+            ImGui::PushID(name);
+            ImGui::BeginDisabled(a.busy);
+            if (Button(button, false, 110 * S) && !JustLooking()) run();
+            ImGui::EndDisabled();
+            ImGui::PopID();
+        });
+    };
+    tool("Restart File Explorer", "Fixes a frozen taskbar, Start menu or desktop.", "Restart", [&] {
+        a.ask =
+            Confirm{"Restart File Explorer?",
+                    "Your taskbar and desktop disappear for a few seconds, and open folder windows close. Your apps "
+                    "and games stay open. Wait for any file copying to finish first.",
+                    "Restart", false, [&a] {
+                        a.Start("Restarting File Explorer", [&a](std::stop_token st) {
+                            bool ok = RestartExplorer(st);
+                            std::lock_guard l(a.m);
+                            if (ok) a.Log({0, "Restarted", "File Explorer"});
+                            a.Say(ok ? "File Explorer has restarted." : "File Explorer couldn't be restarted.", !ok);
+                        });
+                    }};
+    });
+    ImGui::Separator();
+    tool("Clear the clipboard", "Forgets what you copied, including Windows' clipboard history.", "Clear", [&] {
+        bool ok = ClearClipboard(a.wnd);
+        a.Say(ok ? "Your clipboard is empty." : "Another app is using the clipboard. Try again.", !ok);
+    });
+    ImGui::Separator();
+    tool("Turn the screen off", "Your PC keeps running. Move the mouse to turn it back on.", "Turn off",
+         [&] { TurnScreenOff(a.wnd); });
+    EndCard();
+}
+
 void Misc(App& a) {
     Heading("Misc", "Extras to make your PC feel like yours.");
-    static const char* const tabs[] = {"Wallpaper", "Windows tweaks", "Timers"};
-    Tabs(tabs, 3, &a.tab);
+    static const char* const tabs[] = {"Wallpaper", "Windows tweaks", "Timers", "Quick tools"};
+    Tabs(tabs, 4, &a.tab);
     if (a.tab == 1)
         Look(a);
     else if (a.tab == 2)
         Timers(a);
+    else if (a.tab == 3)
+        Tools(a);
     else
         Wallpaper(a);
 }

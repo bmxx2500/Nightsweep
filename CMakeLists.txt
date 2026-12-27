@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Nightsweep VERSION 1.6.0 LANGUAGES CXX RC)
+project(Nightsweep VERSION 1.7.0 LANGUAGES CXX RC)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")   # one exe, no extra installs
@@ -25,10 +25,11 @@ add_library(core STATIC
   src/core/parts.cpp
   src/core/debloat.cpp
   src/core/laptop.cpp
-  src/core/misc.cpp)
+  src/core/misc.cpp
+  src/core/tools.cpp)
 target_include_directories(core PUBLIC src/core)
 target_compile_options(core PRIVATE /W4)
-target_link_libraries(core PUBLIC shell32 ole32 advapi32 user32 powrprof bcrypt shlwapi dxgi windowsapp)
+target_link_libraries(core PUBLIC shell32 ole32 advapi32 user32 powrprof bcrypt shlwapi dxgi windowsapp iphlpapi)
 
 add_library(wallpaper STATIC
   src/wallpaper/painter.cpp

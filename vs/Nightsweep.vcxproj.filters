@@ -36,6 +36,7 @@
     <ClCompile Include="..\src\core\debloat.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\laptop.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\misc.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\core\tools.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\wallpaper\painter.cpp"><Filter>Wallpaper</Filter></ClCompile>
     <ClCompile Include="..\src\wallpaper\media.cpp"><Filter>Wallpaper</Filter></ClCompile>
     <ClCompile Include="..\src\wallpaper\library.cpp"><Filter>Wallpaper</Filter></ClCompile>
@@ -63,6 +64,7 @@
     <ClInclude Include="..\src\core\debloat.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\laptop.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\misc.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\core\tools.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\wallpaper\painter.h"><Filter>Wallpaper</Filter></ClInclude>
     <ClInclude Include="..\src\wallpaper\media.h"><Filter>Wallpaper</Filter></ClInclude>
     <ClInclude Include="..\src\wallpaper\library.h"><Filter>Wallpaper</Filter></ClInclude>

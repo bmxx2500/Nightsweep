@@ -21,7 +21,7 @@ A purple and black PC optimiser for Windows. It finds junk, big files and games 
 | **Startup** | Choose which apps open with Windows |
 | **Boost** | Laptop game mode, Windows' Game Mode, power plan and other settings you can switch back, plus restore points and Windows repair |
 | **Upgrades** | Parts that fit your PC, an FPS graph for eight games, and links to buy them new |
-| **Misc** | Animated wallpaper with filters by game and style: free online wallpapers, your Steam games, built-in scenes or your own videos, Windows tweaks, a turn-off timer and a battery health report |
+| **Misc** | Animated wallpaper with filters by game and style: free online wallpapers, your Steam games, built-in scenes or your own videos, Windows tweaks, a turn-off timer, a battery health report, a connection test and quick fixes |
 | **Logs** | Everything it has cleared, moved or changed |
 
 ![The Debloat page listing built-in apps with their sizes](docs/images/debloat.png)
@@ -44,7 +44,7 @@ FPS figures are estimates worked out from [TechSpot](https://www.techspot.com/be
 - Your own files go to the Recycle Bin instead.
 - Temporary files from the last day are always kept.
 - It won't turn off Windows Security.
-- Nothing about you or your PC is sent anywhere. If you choose to show online wallpapers, the app downloads them from Xbox's website. The log stays on your PC, in `%LOCALAPPDATA%\Nightsweep`.
+- Nothing about you or your PC is sent anywhere. If you choose to show online wallpapers, the app downloads them from Xbox's website, and saves the ones you pick in `C:\NightSweep`. The connection test sends pings to your router, Cloudflare and Google. The log stays on your PC, in `%LOCALAPPDATA%\Nightsweep`.
 
 ![The warning shown for an important file: its name, why it matters, and buttons to keep or delete it](docs/images/warning.png)
 
@@ -87,7 +87,7 @@ To change what Clean-up can clear, start with the `kSpots` table in [`src/core/c
 
 ## Publish a new version
 
-Update `docs/release-notes.md` and the version in `res/app.rc`, `CMakeLists.txt` and `src/core/util.h`, then push a tag such as `v1.6.1`. GitHub builds the app, runs the tests and publishes the release.
+Update `docs/release-notes.md` and the version in `res/app.rc`, `CMakeLists.txt` and `src/core/util.h`, then push a tag such as `v1.7.1`. GitHub builds the app, runs the tests and publishes the release.
 
 ## Licence
 

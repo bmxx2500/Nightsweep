@@ -1,5 +1,6 @@
 #include "wallpaper.h"
 #include "laptop.h"
+#include "library.h"
 #include "media.h"
 #include <sddl.h>
 #include <shellapi.h>
@@ -27,6 +28,8 @@ WallSettings LoadWall() {
     s.light = number(L"Light", 100, 25, 100);
     s.change = number(L"Change", 0, 0, 1440);
     s.smooth = number(L"Smooth", 0, 0, 1) != 0;
+    s.from = number(L"From", 0, 0, 2);
+    s.motion = number(L"Motion", 1, 0, 1) != 0;
     if (s.scene >= (int)kScenes.size() || s.scene < kArt || (s.scene < 0 && s.file.empty())) s.scene = 0;
     return s;
 }
@@ -39,6 +42,8 @@ void SaveWall(const WallSettings& s) {
     SetRegDword(HKEY_CURRENT_USER, KEY, L"Light", s.light);
     SetRegDword(HKEY_CURRENT_USER, KEY, L"Change", s.change);
     SetRegDword(HKEY_CURRENT_USER, KEY, L"Smooth", s.smooth);
+    SetRegDword(HKEY_CURRENT_USER, KEY, L"From", s.from);
+    SetRegDword(HKEY_CURRENT_USER, KEY, L"Motion", s.motion);
     DelRegValue(HKEY_CURRENT_USER, KEY, L"Problem");
 }
 
@@ -93,6 +98,21 @@ bool SetWallAtLogin(bool on) {
     if (!on) return DelRegValue(HKEY_CURRENT_USER, RUN, kRunName);
     SetText(RUN, kRunName, Command());
     return WallAtLogin();
+}
+
+bool NextWall(WallSettings& s, const std::vector<std::wstring>& files) {
+    if (s.from == kFromScenes) {
+        s.scene = s.scene < 0 ? 0 : (s.scene + 1) % (int)kScenes.size();
+        return true;
+    }
+    if (files.empty()) return false;
+    auto now =
+        std::find_if(files.begin(), files.end(), [&](auto& f) { return s.scene < 0 && Lower(f) == Lower(s.file); });
+    auto next = now == files.end() || now + 1 == files.end() ? files.begin() : now + 1;
+    if (now == next) return false;
+    s.file = *next;
+    s.scene = s.from == kFromGames || IsStill(*next) ? kArt : kFile;
+    return true;
 }
 
 /* Everything below runs in the second copy */
@@ -186,12 +206,22 @@ public:
 
     int Pace() const { return settings.smooth ? 16 : 33; }
 
-    // Moves on to the next built-in scene when it's time
+    // Moves on to the next wallpaper when it's time
     void Change() {
-        if (settings.scene < 0 || !settings.change || resting || Now() - moved < settings.change * 60.) return;
-        settings.scene = (settings.scene + 1) % (int)kScenes.size();
+        if (!settings.change || resting || Now() - moved < settings.change * 60.) return;
         moved = Now();
-        Close();
+        std::vector<std::wstring> files;
+        if (settings.from != kFromScenes)
+            for (auto& f : settings.from == kFromGames ? GameArt(SteamFolder()) : Downloads()) files.push_back(f.file);
+        for (size_t i = 0; i <= files.size(); i++) {  // skips any that can't be opened
+            if (!NextWall(settings, files)) return;
+            std::string why;
+            auto m = settings.scene < 0 ? OpenMedia(settings.file, dev.Get(), ctx.Get(), why) : nullptr;
+            if (settings.scene < 0 && !m) continue;
+            media = std::move(m);
+            Close();
+            return;
+        }
     }
 
     double Now() const {
@@ -329,7 +359,7 @@ public:
             if (s.resting && !even_resting) continue;
             bool ok = !media   ? painter->DrawScene(settings.scene, moving, s.target.Get(), s.w, s.h)
                       : !ready ? false
-                      : settings.scene == kArt
+                      : settings.scene == kArt && settings.motion
                           ? painter->DrawArt(media->view.Get(), media->w, media->h, moving, s.target.Get(), s.w, s.h)
                           : painter->DrawPicture(media->view.Get(), media->w, media->h, s.target.Get(), s.w, s.h);
             if (!ok) {

@@ -1,4 +1,5 @@
 #include "online.h"
+#include "library.h"
 #include <winhttp.h>
 #include <algorithm>
 #include <filesystem>
@@ -306,27 +307,23 @@ static std::wstring PreviewFile(const OnlineWall& w) {
     return t.empty() ? t : t + L"\\Nightsweep previews\\" + W(w.preview.substr(7));
 }
 
-static std::wstring FullFolder() {
-    auto l = Env(L"LOCALAPPDATA");
-    return l.empty() ? l : l + L"\\Nightsweep\\Wallpapers\\";
+std::wstring OnlineWalls::OldFile(const OnlineWall& w) {
+    return Env(L"LOCALAPPDATA") + L"\\Nightsweep\\Wallpapers\\" + W(w.full.substr(7));
 }
 
 std::wstring OnlineWalls::FullFile(const OnlineWall& w) {
-    auto f = FullFolder();
-    return f.empty() ? f : f + W(w.full.substr(7));
-}
-
-void OnlineWalls::Tidy(const std::wstring& keep) {
-    std::error_code e;
-    std::vector<fs::path> old;
-    for (auto& f : fs::directory_iterator(FullFolder(), e)) {
-        auto name = f.path().filename().string();
-        // Only files this class made: their names are the last part of a picture's address
-        if (name.size() == 40 && SafePicture("/" + name.substr(0, 2) + "/" + name.substr(2, 2) + "/" + name) &&
-            Lower(f.path().wstring()) != Lower(keep))
-            old.push_back(f.path());
+    std::wstring name;
+    for (wchar_t c : W(w.name)) {
+        if (c == L':')
+            name += L" -";
+        else if (c >= 32 && !wcschr(L"<>\"/\\|?*", c))
+            name += c;
     }
-    for (auto& f : old) fs::remove(f, e);
+    if (name.size() > 80) name.resize(80);
+    if (!name.empty() && name.back() >= 0xD800 && name.back() < 0xDC00) name.pop_back();  // half a letter
+    while (!name.empty() && name.back() == L' ') name.pop_back();
+    // The start of its address keeps two wallpapers with the same name apart
+    return DownloadFolder() + L"\\" + name + L" (" + W(w.full.substr(7, 8)) + L")" + W(w.full.substr(43));
 }
 
 // Downloads a picture unless it is already there. It only gets its real name once it is complete.
@@ -418,6 +415,7 @@ void OnlineWalls::Pick(const OnlineWall& w) {
     picking = w.full;
     Add(
         [this, w](std::stop_token st) {
+            DownloadFolder(true);
             bool ok = Save(w.full, FullFile(w), 40'000'000, st);
             std::lock_guard l2(m);
             if (picking != w.full) return;  // a different one was picked since

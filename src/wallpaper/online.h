@@ -38,8 +38,8 @@ public:
     bool Picking(const OnlineWall& w);
     bool TakePicked(std::wstring* file);  // true once, when it has finished. Empty if it failed.
 
-    static std::wstring FullFile(const OnlineWall& w);
-    static void Tidy(const std::wstring& keep);  // removes older full pictures
+    static std::wstring FullFile(const OnlineWall& w);  // in the downloads folder, with a readable name
+    static std::wstring OldFile(const OnlineWall& w);   // where version 1.6 kept it
 
 private:
     void Add(std::function<void(std::stop_token)> job, bool first = false);
