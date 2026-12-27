@@ -6,21 +6,21 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\tests\tests.cpp"><Filter>Tests</Filter></ClCompile>
-    <ClCompile Include="..\src\util.cpp"><Filter>Engine</Filter></ClCompile>
-    <ClCompile Include="..\src\clean.cpp"><Filter>Engine</Filter></ClCompile>
-    <ClCompile Include="..\src\storage.cpp"><Filter>Engine</Filter></ClCompile>
-    <ClCompile Include="..\src\games.cpp"><Filter>Engine</Filter></ClCompile>
-    <ClCompile Include="..\src\startup.cpp"><Filter>Engine</Filter></ClCompile>
-    <ClCompile Include="..\src\tweaks.cpp"><Filter>Engine</Filter></ClCompile>
-    <ClCompile Include="..\src\sysinfo.cpp"><Filter>Engine</Filter></ClCompile>
-    <ClCompile Include="..\src\history.cpp"><Filter>Engine</Filter></ClCompile>
-    <ClInclude Include="..\src\util.h"><Filter>Engine</Filter></ClInclude>
-    <ClInclude Include="..\src\clean.h"><Filter>Engine</Filter></ClInclude>
-    <ClInclude Include="..\src\storage.h"><Filter>Engine</Filter></ClInclude>
-    <ClInclude Include="..\src\games.h"><Filter>Engine</Filter></ClInclude>
-    <ClInclude Include="..\src\startup.h"><Filter>Engine</Filter></ClInclude>
-    <ClInclude Include="..\src\tweaks.h"><Filter>Engine</Filter></ClInclude>
-    <ClInclude Include="..\src\sysinfo.h"><Filter>Engine</Filter></ClInclude>
-    <ClInclude Include="..\src\history.h"><Filter>Engine</Filter></ClInclude>
+    <ClCompile Include="..\src\core\util.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\core\clean.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\core\storage.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\core\games.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\core\startup.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\core\tweaks.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\core\sysinfo.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\core\history.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClInclude Include="..\src\core\util.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\core\clean.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\core\storage.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\core\games.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\core\startup.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\core\tweaks.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\core\sysinfo.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\core\history.h"><Filter>Engine</Filter></ClInclude>
   </ItemGroup>
 </Project>

@@ -1,30 +1,71 @@
 # Nightsweep
 
-A purple and black Windows optimiser, written in C++ with Dear ImGui.
+A purple and black PC optimiser for Windows. It finds junk, big files and games you've stopped playing, then lets you choose what goes.
 
-## Download
-Get the latest version from [Releases](https://github.com/bmxx2500/Nightsweep/releases/latest), unzip it and open `Nightsweep.exe`. It needs 64-bit Windows 10 or 11.
+**[Download the latest version](https://github.com/bmxx2500/Nightsweep/releases/latest)** for 64-bit Windows 10 and 11. Unzip it and open `Nightsweep.exe`. There's nothing to install.
 
-It scans first, shows what it found and only clears what you tick and confirm.
+> Windows may say it doesn't recognise the app, because it isn't code-signed. Each release has a `SHA256.txt` so you can check your download.
 
-## Build and run
-- **Visual Studio:** open `Nightsweep.sln`, choose **Release** and **x64**, then press F5. The program is saved as `build-vs\Release\Nightsweep.exe`.
-- **Without opening Visual Studio:** run `build.bat`. The program is saved as `build\Nightsweep.exe`.
+![The Overview page, showing free space and how much junk was found](docs/images/overview.png)
 
-Needs Visual Studio with "Desktop development with C++" and the v145 tools (Visual Studio 2026).
+## What it does
 
-## Where things are
-| Folder | What's in it |
+| Page | What it's for |
 |---|---|
-| `src` | `clean`, `storage`, `games`, `startup`, `tweaks`, `sysinfo` and `history` do the work; `ui` and `widgets` draw the app |
-| `tests` | Safety tests that only use dummy files. Run `Tests.exe <an empty folder>` |
-| `vs` | Visual Studio project files |
-| `third_party/imgui` | Dear ImGui 1.93.1 (MIT licence) |
+| **Overview** | Free space, processor and memory use, and what the scan found |
+| **System info** | Your Windows version, processor, graphics, memory, drives and screens |
+| **Clean-up** | Temporary files, crash reports, logs, and browser, app and game caches |
+| **Storage** | Big files, copies, folder sizes, old downloads, empty folders and broken shortcuts |
+| **Games and apps** | Steam, Epic and GOG games by size, and when you last played your Steam games |
+| **Startup** | Choose which apps open with Windows |
+| **Boost** | Game Mode, power plan, animations and other settings you can switch back |
+| **Logs** | Everything it has cleared, moved or changed |
 
-## Safety rules in the code
-- Clean-up only deletes inside a fixed list of cache folders (`SafeRoot` in `src/clean.cpp`) and never follows links out of them.
+| Boost | Logs (example data) |
+|---|---|
+| ![The Boost page](docs/images/boost.png) | ![The Logs page](docs/images/logs.png) |
+
+## How it keeps your files safe
+
+- Nothing is deleted until you tick it and confirm.
+- Clean-up can only touch a fixed list of cache folders, and never follows links out of them. What it clears is gone for good.
+- Your own files go to the Recycle Bin instead.
 - Temporary files from the last day are always kept.
-- Every clean-up is saved in `%LOCALAPPDATA%\Nightsweep\history.log`, on this PC only.
-- Your own files go to the Recycle Bin, never straight to deletion.
-- Boost remembers each setting before changing it, so it can be put back.
-- It never offers to turn off Windows Security.
+- It won't turn off Windows Security.
+- Nothing is sent anywhere. The log stays on your PC, in `%LOCALAPPDATA%\Nightsweep`.
+
+## Build it yourself
+
+You need Visual Studio 2026 with **Desktop development with C++**.
+
+1. Open `Nightsweep.sln`.
+2. Choose **Release** and **x64**.
+3. Press **F5**.
+
+The app is saved as `build-vs\Release\Nightsweep.exe`. If you'd rather not open Visual Studio, run `build.bat` instead, which saves it in `build`.
+
+To run the tests, give them an empty folder to work in. They only use dummy files:
+
+```
+mkdir C:\nightsweep-test
+build-vs\Release\Tests.exe C:\nightsweep-test
+```
+
+## Find your way around
+
+```
+src/core/         Scanning, cleaning, games, startup and settings. No interface code.
+src/app/          The window, menu and purple and black controls
+src/app/pages/    One file for each page
+tests/            Safety tests
+res/              Icon and Windows app details
+vs/               Visual Studio project files
+docs/             Pictures and release notes
+third_party/      Dear ImGui 1.93.1, which draws the interface (MIT licence)
+```
+
+To change what Clean-up can clear, start with the `kSpots` table in [`src/core/clean.cpp`](src/core/clean.cpp).
+
+## Publish a new version
+
+Update `docs/release-notes.md` and the version in `res/app.rc`, then push a tag such as `v1.0.1`. GitHub builds the app, runs the tests and publishes the release.

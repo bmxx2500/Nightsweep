@@ -24,7 +24,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory out | Out-Null
-          Copy-Item build\Nightsweep.exe, README.md out
+          Copy-Item build\Nightsweep.exe out
           Copy-Item third_party\imgui\LICENSE.txt "out\Dear ImGui licence.txt"
           Compress-Archive out\* Nightsweep-windows-x64.zip
           (Get-FileHash Nightsweep-windows-x64.zip).Hash + '  Nightsweep-windows-x64.zip' | Out-File SHA256.txt -Encoding ascii
@@ -32,4 +32,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$env:GITHUB_REF_NAME" Nightsweep-windows-x64.zip SHA256.txt --verify-tag --title "Nightsweep $env:GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
+        run: gh release create "$env:GITHUB_REF_NAME" Nightsweep-windows-x64.zip SHA256.txt --verify-tag --title "Nightsweep $env:GITHUB_REF_NAME" --notes-file docs/release-notes.md

@@ -12,12 +12,33 @@ add_library(imgui STATIC ${IM}/imgui.cpp ${IM}/imgui_draw.cpp ${IM}/imgui_tables
 target_include_directories(imgui PUBLIC ${IM} ${IM}/backends)
 target_link_libraries(imgui PUBLIC d3d11 dxgi d3dcompiler dwmapi)
 
-add_library(core STATIC src/util.cpp src/clean.cpp src/storage.cpp src/games.cpp src/startup.cpp src/tweaks.cpp src/sysinfo.cpp src/history.cpp)
-target_include_directories(core PUBLIC src)
+add_library(core STATIC
+  src/core/util.cpp
+  src/core/clean.cpp
+  src/core/storage.cpp
+  src/core/games.cpp
+  src/core/startup.cpp
+  src/core/tweaks.cpp
+  src/core/sysinfo.cpp
+  src/core/history.cpp)
+target_include_directories(core PUBLIC src/core)
 target_compile_options(core PRIVATE /W4)
 target_link_libraries(core PUBLIC shell32 ole32 advapi32 user32 powrprof bcrypt shlwapi dxgi)
 
-add_executable(Nightsweep WIN32 src/main.cpp src/ui.cpp src/widgets.cpp src/app.rc)
+add_executable(Nightsweep WIN32
+  src/app/main.cpp
+  src/app/app.cpp
+  src/app/pages.cpp
+  src/app/widgets.cpp
+  src/app/pages/page_overview.cpp
+  src/app/pages/page_cleanup.cpp
+  src/app/pages/page_storage.cpp
+  src/app/pages/page_games.cpp
+  src/app/pages/page_startup.cpp
+  src/app/pages/page_boost.cpp
+  src/app/pages/page_system.cpp
+  src/app/pages/page_logs.cpp
+  res/app.rc)
 target_compile_options(Nightsweep PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/W4>)
 target_link_libraries(Nightsweep PRIVATE core imgui windowscodecs)
 target_link_options(Nightsweep PRIVATE /MANIFEST:NO)

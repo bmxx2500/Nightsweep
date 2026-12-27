@@ -31,7 +31,7 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>_DEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;_WIN32_WINNT=0x0A00;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>..\src;..\third_party\imgui;..\third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\src\core;..\src\app;..\third_party\imgui;..\third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <Optimization>Disabled</Optimization>
     </ClCompile>
@@ -48,7 +48,7 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>NDEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;_WIN32_WINNT=0x0A00;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>..\src;..\third_party\imgui;..\third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\src\core;..\src\app;..\third_party\imgui;..\third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <Optimization>MaxSpeed</Optimization>
     </ClCompile>
@@ -58,17 +58,26 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\src\main.cpp"></ClCompile>
-    <ClCompile Include="..\src\ui.cpp"></ClCompile>
-    <ClCompile Include="..\src\widgets.cpp"></ClCompile>
-    <ClCompile Include="..\src\util.cpp"></ClCompile>
-    <ClCompile Include="..\src\clean.cpp"></ClCompile>
-    <ClCompile Include="..\src\storage.cpp"></ClCompile>
-    <ClCompile Include="..\src\games.cpp"></ClCompile>
-    <ClCompile Include="..\src\startup.cpp"></ClCompile>
-    <ClCompile Include="..\src\tweaks.cpp"></ClCompile>
-    <ClCompile Include="..\src\sysinfo.cpp"></ClCompile>
-    <ClCompile Include="..\src\history.cpp"></ClCompile>
+    <ClCompile Include="..\src\app\main.cpp"></ClCompile>
+    <ClCompile Include="..\src\app\app.cpp"></ClCompile>
+    <ClCompile Include="..\src\app\pages.cpp"></ClCompile>
+    <ClCompile Include="..\src\app\widgets.cpp"></ClCompile>
+    <ClCompile Include="..\src\app\pages\page_overview.cpp"></ClCompile>
+    <ClCompile Include="..\src\app\pages\page_cleanup.cpp"></ClCompile>
+    <ClCompile Include="..\src\app\pages\page_storage.cpp"></ClCompile>
+    <ClCompile Include="..\src\app\pages\page_games.cpp"></ClCompile>
+    <ClCompile Include="..\src\app\pages\page_startup.cpp"></ClCompile>
+    <ClCompile Include="..\src\app\pages\page_boost.cpp"></ClCompile>
+    <ClCompile Include="..\src\app\pages\page_system.cpp"></ClCompile>
+    <ClCompile Include="..\src\app\pages\page_logs.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\util.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\clean.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\storage.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\games.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\startup.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\tweaks.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\sysinfo.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\history.cpp"></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui.cpp"><WarningLevel>Level3</WarningLevel></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui_draw.cpp"><WarningLevel>Level3</WarningLevel></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui_tables.cpp"><WarningLevel>Level3</WarningLevel></ClCompile>
@@ -77,16 +86,17 @@
     <ClCompile Include="..\third_party\imgui\backends\imgui_impl_dx11.cpp"><WarningLevel>Level3</WarningLevel></ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\src\app.h" />
-    <ClInclude Include="..\src\widgets.h" />
-    <ClInclude Include="..\src\util.h" />
-    <ClInclude Include="..\src\clean.h" />
-    <ClInclude Include="..\src\storage.h" />
-    <ClInclude Include="..\src\games.h" />
-    <ClInclude Include="..\src\startup.h" />
-    <ClInclude Include="..\src\tweaks.h" />
-    <ClInclude Include="..\src\sysinfo.h" />
-    <ClInclude Include="..\src\history.h" />
+    <ClInclude Include="..\src\app\app.h" />
+    <ClInclude Include="..\src\app\pages.h" />
+    <ClInclude Include="..\src\app\widgets.h" />
+    <ClInclude Include="..\src\core\util.h" />
+    <ClInclude Include="..\src\core\clean.h" />
+    <ClInclude Include="..\src\core\storage.h" />
+    <ClInclude Include="..\src\core\games.h" />
+    <ClInclude Include="..\src\core\startup.h" />
+    <ClInclude Include="..\src\core\tweaks.h" />
+    <ClInclude Include="..\src\core\sysinfo.h" />
+    <ClInclude Include="..\src\core\history.h" />
     <ClInclude Include="..\third_party\imgui\imgui.h" />
     <ClInclude Include="..\third_party\imgui\imconfig.h" />
     <ClInclude Include="..\third_party\imgui\imgui_internal.h" />
@@ -94,8 +104,8 @@
     <ClInclude Include="..\third_party\imgui\backends\imgui_impl_dx11.h" />
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="..\src\app.rc" />
-    <None Include="..\src\app.manifest" />
+    <ResourceCompile Include="..\res\app.rc" />
+    <None Include="..\res\app.manifest" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

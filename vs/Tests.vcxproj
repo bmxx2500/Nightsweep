@@ -31,7 +31,7 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>_DEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;_WIN32_WINNT=0x0A00;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>..\src;..\third_party\imgui;..\third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\src\core;..\src\app;..\third_party\imgui;..\third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <Optimization>Disabled</Optimization>
     </ClCompile>
@@ -48,7 +48,7 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>NDEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;_WIN32_WINNT=0x0A00;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>..\src;..\third_party\imgui;..\third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\src\core;..\src\app;..\third_party\imgui;..\third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <Optimization>MaxSpeed</Optimization>
     </ClCompile>
@@ -59,24 +59,24 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\tests\tests.cpp"></ClCompile>
-    <ClCompile Include="..\src\util.cpp"></ClCompile>
-    <ClCompile Include="..\src\clean.cpp"></ClCompile>
-    <ClCompile Include="..\src\storage.cpp"></ClCompile>
-    <ClCompile Include="..\src\games.cpp"></ClCompile>
-    <ClCompile Include="..\src\startup.cpp"></ClCompile>
-    <ClCompile Include="..\src\tweaks.cpp"></ClCompile>
-    <ClCompile Include="..\src\sysinfo.cpp"></ClCompile>
-    <ClCompile Include="..\src\history.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\util.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\clean.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\storage.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\games.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\startup.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\tweaks.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\sysinfo.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\history.cpp"></ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\src\util.h" />
-    <ClInclude Include="..\src\clean.h" />
-    <ClInclude Include="..\src\storage.h" />
-    <ClInclude Include="..\src\games.h" />
-    <ClInclude Include="..\src\startup.h" />
-    <ClInclude Include="..\src\tweaks.h" />
-    <ClInclude Include="..\src\sysinfo.h" />
-    <ClInclude Include="..\src\history.h" />
+    <ClInclude Include="..\src\core\util.h" />
+    <ClInclude Include="..\src\core\clean.h" />
+    <ClInclude Include="..\src\core\storage.h" />
+    <ClInclude Include="..\src\core\games.h" />
+    <ClInclude Include="..\src\core\startup.h" />
+    <ClInclude Include="..\src\core\tweaks.h" />
+    <ClInclude Include="..\src\core\sysinfo.h" />
+    <ClInclude Include="..\src\core\history.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
