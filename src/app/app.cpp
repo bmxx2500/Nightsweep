@@ -186,9 +186,9 @@ void App::Draw() {
         const char *g, *n;
     };
 
-    static const N nav[] = {{0, iHome, "Overview"}, {6, iInfo, "System info"},    {1, iClean, "Clean-up"},
-                            {2, iDisk, "Storage"},  {3, iGame, "Games and apps"}, {4, iPower, "Startup"},
-                            {9, iBin, "Debloat"},   {5, iBoost, "Boost"},         {8, iCart, "Upgrades"},
+    static const N nav[] = {{0, iHome, "Overview"}, {6, iInfo, "System info"}, {1, iClean, "Clean-up"},
+                            {9, iBin, "Debloat"},   {2, iDisk, "Storage"},     {3, iGame, "Games and apps"},
+                            {4, iPower, "Startup"}, {5, iBoost, "Boost"},      {8, iCart, "Upgrades"},
                             {7, iLog, "Logs"}};
     auto js = Bytes(JunkSize(*this, false));
     static int tabs[10];

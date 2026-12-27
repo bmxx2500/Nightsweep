@@ -273,6 +273,20 @@ std::string RemoveFamily(const std::wstring& family) {
     return why;
 }
 
+// PC makers' helper programs can ask Windows to put an app back while it's still being removed
+std::string RemoveForGood(const std::wstring& family) {
+    for (int tries = 0; tries < 3; tries++) {
+        if (auto why = RemoveFamily(family); HasFamily(family) && !why.empty()) return why;
+        bool back = false;
+        for (int i = 0; i < 12 && !back; i++) {
+            Sleep(250);
+            back = HasFamily(family);
+        }
+        if (!back) return "";
+    }
+    return "Another program on your PC keeps putting it back.";
+}
+
 #define REMOVED L"Software\\Nightsweep\\Removed"
 
 std::string RemoveBuiltIn(const BuiltIn& b) {
@@ -281,7 +295,7 @@ std::string RemoveBuiltIn(const BuiltIn& b) {
     if (!known) return "It isn't on the list of apps that are safe to remove.";
     std::string why;
     for (auto* family : b.parts)
-        if (auto w = RemoveFamily(family); !w.empty()) why = w;
+        if (auto w = b.group == Maker ? RemoveForGood(family) : RemoveFamily(family); !w.empty()) why = w;
     if (HasFamily(b.parts[0])) return why.empty() ? "Windows kept it." : why;
     SetRegDword(HKEY_CURRENT_USER, REMOVED, b.parts[0], 1);
     return "";  // an overlay's helper staying behind does no harm

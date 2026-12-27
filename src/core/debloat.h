@@ -26,7 +26,8 @@ std::string RemoveBuiltIn(const BuiltIn& b);            // empty when it worked,
 std::vector<const BuiltIn*> RemovedApps();              // removed with Nightsweep, so they can be offered back
 bool GetBack(const BuiltIn& b);                         // opens its page in the Microsoft Store
 
-std::string RemoveFamily(const std::wstring& family);  // removes for this account only. Used by RemoveBuiltIn.
+std::string RemoveFamily(const std::wstring& family);   // removes for this account only. Used by RemoveBuiltIn.
+std::string RemoveForGood(const std::wstring& family);  // also tries again if another program puts it straight back
 bool HasFamily(const std::wstring& family);
 
 bool HasEdge();

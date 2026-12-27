@@ -15,10 +15,10 @@ A purple and black PC optimiser for Windows. It finds junk, big files and games 
 | **Overview** | Free space, processor and memory use, what the scan found and what's worth doing |
 | **System info** | Your Windows version, processor, graphics, memory, drives and screens |
 | **Clean-up** | Temporary files, crash reports, logs, and browser, app and game caches |
+| **Debloat** | Remove built-in Windows apps, Edge, antivirus and preinstalled programs |
 | **Storage** | Big files, copies, folder sizes, old downloads, empty folders and broken shortcuts |
 | **Games and apps** | Steam, Epic and GOG games by size, and when you last played your Steam games |
 | **Startup** | Choose which apps open with Windows |
-| **Debloat** | Remove built-in Windows apps, Edge, antivirus and preinstalled programs |
 | **Boost** | Game Mode, power plan and other settings you can switch back, plus restore points and Windows repair |
 | **Upgrades** | Parts that fit your PC, an FPS graph for eight games, and links to buy them new |
 | **Logs** | Everything it has cleared, moved or changed |
@@ -81,7 +81,7 @@ To change what Clean-up can clear, start with the `kSpots` table in [`src/core/c
 
 ## Publish a new version
 
-Update `docs/release-notes.md` and the version in `res/app.rc`, `CMakeLists.txt` and `src/core/util.h`, then push a tag such as `v1.3.1`. GitHub builds the app, runs the tests and publishes the release.
+Update `docs/release-notes.md` and the version in `res/app.rc`, `CMakeLists.txt` and `src/core/util.h`, then push a tag such as `v1.3.2`. GitHub builds the app, runs the tests and publishes the release.
 
 ## Licence
 

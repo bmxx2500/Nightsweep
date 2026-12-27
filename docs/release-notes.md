@@ -1,5 +1,9 @@
 **To use it:** download `Nightsweep-windows-x64.zip`, unzip it and open `Nightsweep.exe`. There's nothing to install.
 
+## New in 1.3.1
+- **Debloat** now sits under **Clean-up** in the menu.
+- **Apps that come straight back:** some PC makers' programs put an app back as it's being removed. Nightsweep now notices, tries again and tells you if it still won't go.
+
 ## New in 1.3: the Debloat page
 - **Built-in Windows apps:** remove Xbox Game Bar, Copilot, Solitaire, News, Phone Link and dozens more. Tick what you don't want, or use **Tick suggested**.
 - **Microsoft Edge:** uninstall it completely with its own uninstaller. Nightsweep checks you have another browser first. WebView2, which other apps need, stays.

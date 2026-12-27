@@ -285,6 +285,18 @@ int wmain(int argc, wchar_t** argv) {
         auto reason = RemoveFamily(dummy);
         OK("removes the dummy app " + reason, reason.empty() && !HasFamily(dummy));
         std::cout << "NOTE removed a real dummy app\n";
+        // Another program puts it back once, as HP's does
+        if (DummyApp(T / "dummy app 2") == dummy) {
+            bool returned = false;
+            std::thread other([&] {
+                for (int i = 0; i < 100 && HasFamily(dummy); i++) Sleep(50);
+                returned = !DummyApp(T / "dummy app 3").empty();
+            });
+            auto still = RemoveForGood(dummy);
+            other.join();
+            OK("removes an app that gets put back " + still, returned && still.empty() && !HasFamily(dummy));
+            std::cout << "NOTE removed an app that was put back\n";
+        }
     }
 
     // Parts: recognised from the names Windows gives them
