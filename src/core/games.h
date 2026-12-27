@@ -18,7 +18,8 @@ struct Program {
 };
 
 std::string Quoted(const std::string& text, const std::string& key,
-                   size_t from = 0);  // value after "key" in Steam or JSON files
+                   size_t from = 0);                                  // value after "key" in Steam or JSON files
+std::vector<std::wstring> SteamLibraries(const std::wstring& steam);  // every folder Steam installs games in
 std::vector<Game> SteamGames(const std::wstring& steam);
 std::vector<Game> EpicGames(const std::wstring& manifests);
 std::vector<Game> Games(std::stop_token st);

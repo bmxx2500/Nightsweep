@@ -2,10 +2,15 @@
 #include "util.h"
 
 /** Animated wallpaper. It runs as a second, small copy of Nightsweep, so it carries on after the window is closed. */
+constexpr int kFile = -1, kArt = -2;
+
 struct WallSettings {
-    int scene = 0;      // one of kScenes, or -1 for the file
-    std::wstring file;  // a video, GIF or picture
+    int scene = 0;      // one of kScenes, or kFile or kArt
+    std::wstring file;  // a video, GIF or picture, or game artwork
     bool restOnBattery = true;
+    int speed = 100, light = 100;  // percent
+    int change = 0;                // minutes before moving to the next scene, or 0 to stay
+    bool smooth = false;           // 60 pictures a second instead of 30
 };
 
 WallSettings LoadWall();

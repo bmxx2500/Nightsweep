@@ -1,31 +1,43 @@
 // Extras: animated wallpaper, Windows tweaks and timers.
 #include "../pages.h"
+#include "library.h"
+#include "media.h"
+#include "online.h"
 #include "painter.h"
 #include "wallpaper.h"
 
+#include <imgui_internal.h>
 #include <shlwapi.h>
 
 #include <algorithm>
 #include <cmath>
+#include <future>
+#include <map>
 
 using namespace ui;
 
-/* Small live pictures of each scene. Only the one under the mouse moves, to save power. */
+/* Small live pictures of each wallpaper. Only the one under the mouse moves, to save power. */
 
 struct Thumb {
     ComPtr<ID3D11RenderTargetView> target;
     ComPtr<ID3D11ShaderResourceView> view;
+    std::unique_ptr<Media> media;
+    bool failed = false;
     double shown = -1;
+    int used = 0;
 };
 
 static constexpr int kThumbW = 480, kThumbH = 270;
 
-static ImTextureID Preview(int i, bool moving) {
+// "scene" is one of the built-in ones, or kArt or kFile with a picture to show
+static ImTextureID Preview(int scene, const std::wstring& file, bool moving) {
     static std::unique_ptr<Painter> painter;
-    static std::vector<Thumb> all(kScenes.size());
+    static std::map<std::pair<int, std::wstring>, Thumb> all;
     static int madeOn = -1;
     static double clock = 0;
-    auto& t = all[i];
+    auto& t = all[{scene, file}];
+    t.used = ImGui::GetFrameCount();
+    if (t.failed) return 0;
     if (!painter) painter = std::make_unique<Painter>(Graphics(), GraphicsContext());
     if (!t.view) {
         if (madeOn == ImGui::GetFrameCount()) {  // one a frame, so opening the page doesn't stutter
@@ -33,6 +45,10 @@ static ImTextureID Preview(int i, bool moving) {
             return 0;
         }
         madeOn = ImGui::GetFrameCount();
+        if (all.size() > 60)  // forget pictures scrolled out of sight, so browsing doesn't fill the memory
+            std::erase_if(all, [](auto& x) { return x.second.used < ImGui::GetFrameCount() - 2; });
+        std::string why;
+        if (scene < 0) t.media = OpenMedia(file, Graphics(), GraphicsContext(), why);
         D3D11_TEXTURE2D_DESC d{};
         d.Width = kThumbW;
         d.Height = kThumbH;
@@ -40,7 +56,8 @@ static ImTextureID Preview(int i, bool moving) {
         d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
         d.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
         ComPtr<ID3D11Texture2D> tex;
-        if (FAILED(Graphics()->CreateTexture2D(&d, nullptr, &tex))) return 0;
+        t.failed = (scene < 0 && !t.media) || FAILED(Graphics()->CreateTexture2D(&d, nullptr, &tex));
+        if (t.failed) return 0;
         Graphics()->CreateRenderTargetView(tex.Get(), nullptr, &t.target);
         Graphics()->CreateShaderResourceView(tex.Get(), nullptr, &t.view);
     }
@@ -50,35 +67,46 @@ static ImTextureID Preview(int i, bool moving) {
     }
     double want = 20 + (moving ? clock : 0);
     if (t.shown < 0 || (moving && want != t.shown)) {
-        painter->DrawScene(i, want, t.target.Get(), kThumbW, kThumbH);
+        auto* m = t.media.get();
+        if (m) m->Update(want);
+        if (!m)
+            painter->DrawScene(scene, want, t.target.Get(), kThumbW, kThumbH);
+        else if (scene == kArt)
+            painter->DrawArt(m->view.Get(), m->w, m->h, want, t.target.Get(), kThumbW, kThumbH);
+        else
+            painter->DrawPicture(m->view.Get(), m->w, m->h, t.target.Get(), kThumbW, kThumbH);
         t.shown = want;
     }
     return (ImTextureID)(intptr_t)t.view.Get();
 }
 
 // A picture with a name under it. True when clicked.
-static bool SceneCard(const char* name, const std::string& about, int scene, bool chosen, float w) {
+static bool WallCard(const char* id, const std::string& name, const std::string& about, int scene, std::wstring picture,
+                     bool chosen, float w, const std::function<std::wstring()>& fetch = {}) {
     float h = w * 9 / 16;
-    ImVec2 p = ImGui::GetCursorScreenPos();
-    bool hit = ImGui::InvisibleButton(name, {w, h + 54 * S}, ImGuiButtonFlags_EnableNav);
+    ImVec2 p = ImGui::GetCursorScreenPos(), end(p.x + w, p.y + h + 54 * S);
+    bool hit = ImGui::InvisibleButton(id, {w, h + 54 * S}, ImGuiButtonFlags_EnableNav);
+    if (!ImGui::IsRectVisible(p, end)) return hit;  // don't draw or load what can't be seen
+    if (fetch) picture = fetch();
     bool over = ImGui::IsItemHovered() || ImGui::IsItemFocused();
     float k = Ease(ImGui::GetItemID(), over ? 1.f : 0.f);
     auto* d = ImGui::GetWindowDrawList();
-    d->AddRectFilled(p, {p.x + w, p.y + h + 54 * S}, Mix(kPanel, kUp, k), 10 * S);
-    if (scene >= 0) {
-        if (auto tex = Preview(scene, over))
-            d->AddImageRounded(tex, p, {p.x + w, p.y + h}, {0, 0}, {1, 1}, IM_COL32_WHITE, 10 * S,
-                               ImDrawFlags_RoundCornersTop);
-    } else {
+    d->AddRectFilled(p, end, Mix(kPanel, kUp, k), 10 * S);
+    auto tex = scene >= 0 || !picture.empty() ? Preview(scene, picture, over) : ImTextureID(0);
+    if (tex)
+        d->AddImageRounded(tex, p, {p.x + w, p.y + h}, {0, 0}, {1, 1}, IM_COL32_WHITE, 10 * S,
+                           ImDrawFlags_RoundCornersTop);
+    else {
         d->AddRectFilled(p, {p.x + w, p.y + h}, Hex(0x1D1433), 10 * S, ImDrawFlags_RoundCornersTop);
-        d->AddText(icon, 34 * S, {p.x + w / 2 - 17 * S, p.y + h / 2 - 17 * S}, kLilac, "\xEE\xA2\xB2");
+        if (scene < 0) d->AddText(icon, 34 * S, {p.x + w / 2 - 17 * S, p.y + h / 2 - 17 * S}, kLilac, "\xEE\xA2\xB2");
     }
-    d->AddText(bold, 16 * S, {p.x + 12 * S, p.y + h + 7 * S}, kText, name);
+    ImGui::PushFont(bold, 16);
+    d->AddText(bold, 16 * S, {p.x + 12 * S, p.y + h + 7 * S}, kText, Fit(name, w - 24 * S).c_str());
+    ImGui::PopFont();
     ImGui::PushFont(body, 14);
     d->AddText(body, 14 * S, {p.x + 12 * S, p.y + h + 28 * S}, kMuted, Fit(about, w - 24 * S).c_str());
     ImGui::PopFont();
-    d->AddRect(p, {p.x + w, p.y + h + 54 * S}, chosen ? kVioletHi : Mix(kLine, kViolet, k), 10 * S, 0,
-               (chosen ? 2.5f : 1.f) * S);
+    d->AddRect(p, end, chosen ? kVioletHi : Mix(kLine, kViolet, k), 10 * S, 0, (chosen ? 2.5f : 1.f) * S);
     if (chosen) {
         ImVec2 c(p.x + w - 20 * S, p.y + 20 * S);
         d->AddCircleFilled(c, 12 * S, kViolet, 24);
@@ -86,6 +114,60 @@ static bool SceneCard(const char* name, const std::string& about, int scene, boo
     }
     if (over) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
     return hit;
+}
+
+// The style filter: a row of buttons that wraps. True when it changes.
+static bool Chips(const char** now) {
+    auto* d = ImGui::GetWindowDrawList();
+    bool changed = false;
+    float h = 32 * S, right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+    auto chip = [&](const char* name, const char* value) {
+        auto ts = body->CalcTextSizeA(15 * S, FLT_MAX, 0, name);
+        float w = ts.x + 26 * S;
+        if (value) {
+            if (ImGui::GetItemRectMax().x + 8 * S + w <= right) ImGui::SameLine(0, 8 * S);
+        }
+        ImVec2 p = ImGui::GetCursorScreenPos();
+        if (ImGui::InvisibleButton(name, {w, h}, ImGuiButtonFlags_EnableNav) && *now != value) {
+            *now = value;
+            changed = true;
+        }
+        bool on = *now == value, over = ImGui::IsItemHovered() || ImGui::IsItemFocused();
+        d->AddRectFilled(p, {p.x + w, p.y + h}, on ? kViolet : over ? kLine : kUp, h / 2);
+        d->AddText(body, 15 * S, {p.x + 13 * S, p.y + (h - ts.y) / 2}, on ? kText : kMuted, name);
+        if (over) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+    };
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8 * S, 8 * S));
+    chip("All styles", nullptr);
+    for (auto* s : kStyles) chip(s, s);
+    ImGui::PopStyleVar();
+    return changed;
+}
+
+// A few choices side by side. True when a different one is picked.
+static bool Choice(const char* id, std::initializer_list<std::pair<const char*, int>> all, int* now) {
+    auto* d = ImGui::GetWindowDrawList();
+    bool changed = false;
+    float each = 76 * S, h = 32 * S;
+    ImGui::PushID(id);
+    ImVec2 at = ImGui::GetCursorScreenPos();
+    d->AddRectFilled(at, {at.x + each * all.size(), at.y + h}, kUp, 8 * S);
+    int i = 0;
+    for (auto& [name, value] : all) {
+        ImVec2 p(at.x + each * i++, at.y);
+        ImGui::SetCursorScreenPos(p);
+        if (ImGui::InvisibleButton(name, {each, h}, ImGuiButtonFlags_EnableNav) && *now != value) {
+            *now = value;
+            changed = true;
+        }
+        bool on = *now == value, over = ImGui::IsItemHovered() || ImGui::IsItemFocused();
+        if (on || over) d->AddRectFilled(p, {p.x + each, p.y + h}, on ? kViolet : kLine, 8 * S);
+        auto ts = body->CalcTextSizeA(15 * S, FLT_MAX, 0, name);
+        d->AddText(body, 15 * S, {p.x + (each - ts.x) / 2, p.y + (h - ts.y) / 2}, on ? kText : kMuted, name);
+        if (over) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+    }
+    ImGui::PopID();
+    return changed;
 }
 
 // Name and explanation on the left, and room for a control on the right
@@ -105,6 +187,15 @@ static void Row(const char* name, const char* about, float width, const std::fun
     ImGui::Dummy({0, 0});
 }
 
+// The developer build that takes pictures of the pages must never change the real wallpaper
+static bool JustLooking() {
+#ifdef NIGHTSWEEP_SHOTS
+    return true;
+#else
+    return false;
+#endif
+}
+
 static void Wallpaper(App& a) {
     static WallSettings set = LoadWall();
     static bool running = false, login = false;
@@ -117,6 +208,7 @@ static void Wallpaper(App& a) {
         next = ImGui::GetTime() + .5;
     }
     auto start = [&] {
+        if (JustLooking()) return;
         SaveWall(set);
         problem.clear();
         if (WallStart()) {
@@ -127,9 +219,9 @@ static void Wallpaper(App& a) {
     };
     BeginCard("wallswitch");
     Row("Animated wallpaper",
-        running ? "It carries on if you close Nightsweep." : "Pick a scene below, or use your own video or GIF.",
-        46 * S, [&] {
-            if (Toggle("wall", running)) {
+        running ? "It carries on if you close Nightsweep." : "Pick one below, or use your own video or GIF.", 46 * S,
+        [&] {
+            if (Toggle("wall", running) && !JustLooking()) {
                 if (!running) {
                     start();
                     a.Log({0, "Turned on", "Animated wallpaper"});
@@ -144,44 +236,250 @@ static void Wallpaper(App& a) {
     if (!problem.empty() && running) Wrapped((problem + " Showing a built-in scene instead.").c_str(), kAmber);
     EndCard();
 
+    // Looked up once, away from the interface, because a sleeping drive can take a few seconds
+    static std::future<std::vector<FoundWall>> looking = std::async(std::launch::async, [wnd = a.wnd] {
+        auto v = GameArt(SteamFolder());
+        PostMessageW(wnd, WM_NULL, 0, 0);
+        return v;
+    });
+    static std::vector<FoundWall> mineArt;
+    static std::vector<std::pair<std::string, int>> games;  // for the filter, with how many each has
+    static std::string game;
+    static const char* style = nullptr;
+    static char find[40];
+    static int show = 12;
+    static OnlineWalls online(a.wnd);
+    static const wchar_t kKey[] = L"Software\\Nightsweep\\Wallpaper";
+    static bool asked = false, counted = false;
+    if (looking.valid() && looking.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        mineArt = looking.get();
+        counted = false;
+    }
+    if (!asked) {
+        asked = true;
+        bool on = RegDword(HKEY_CURRENT_USER, kKey, L"Online").value_or(0) == 1;
+#ifdef NIGHTSWEEP_SHOTS
+        on = !Env(L"NIGHTSWEEP_ONLINE").empty();
+#endif
+        if (on) online.Load();
+    }
+    auto state = online.Now();
+    static auto was = state;
+    if (state != was || !counted) {
+        was = state;
+        counted = true;
+        std::map<std::string, int> n;
+        for (auto& f : mineArt) n[SortGame(f.name).first]++;
+        if (state == OnlineWalls::Ready)
+            for (auto& w : online.List()) n[w.game]++;
+        games.assign(n.begin(), n.end());
+        std::sort(games.begin(), games.end(),
+                  [](auto& x, auto& y) { return _stricmp(x.first.c_str(), y.first.c_str()) < 0; });
+    }
+    std::wstring file;
+    if (online.TakePicked(&file)) {
+        if (file.empty())
+            a.Say("That wallpaper couldn't be downloaded. Check your internet connection.", true);
+        else {
+            set.scene = kArt;
+            set.file = file;
+            start();
+            OnlineWalls::Tidy(file);
+        }
+    }
+
+    BeginCard("filters");
+    bool changed = false;
+    float half = (ImGui::GetContentRegionAvail().x - 12 * S) / 2;
+    ImGui::SetNextItemWidth(half);
+    changed |= ImGui::InputTextWithHint("##search", "Search wallpapers", find, sizeof find);
+    ImGui::SameLine(0, 12 * S);
+    ImGui::SetNextItemWidth(half);
+    ImGui::SetNextWindowSizeConstraints({half, 0}, {half, 420 * S});
+    if (ImGui::BeginCombo("##game", game.empty() ? "All games" : game.c_str())) {
+        static char type[40];
+        if (ImGui::IsWindowAppearing()) {
+            type[0] = 0;
+            ImGui::SetKeyboardFocusHere();
+        }
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputTextWithHint("##type", "Type a game", type, sizeof type);
+        auto pick = [&](const std::string& name, const std::string& label) {
+            if (ImGui::Selectable(label.c_str(), game == name)) {
+                game = name;
+                changed = true;
+            }
+        };
+        if (!type[0]) pick("", "All games");
+        for (auto& [name, count] : games)
+            if (!type[0] || ImStristr(name.c_str(), nullptr, type, nullptr))
+                pick(name, name + "  (" + std::to_string(count) + ")");
+        ImGui::EndCombo();
+    }
+    changed |= Chips(&style);
+    if (changed) show = 12;
+    EndCard();
+
+    bool any = find[0] || !game.empty() || style;
+    auto fits = [&](const std::string& name, const std::string& g, const std::string& s) {
+        return (game.empty() || game == g) && (!style || s == style) &&
+               (!find[0] || ImStristr(name.c_str(), nullptr, find, nullptr) ||
+                ImStristr(g.c_str(), nullptr, find, nullptr));
+    };
     float gap = 14 * S, all = ImGui::GetContentRegionAvail().x;
-    int across = all > 700 * S ? 3 : 2;
+    int across = all > 700 * S ? 3 : 2, n = 0, shown = 0;
     float w = std::floor((all - gap * (across - 1)) / across);
+    auto title = [&](const char* t) {
+        ImGui::Dummy({0, 2 * S});
+        Text(t, kText, head, 22);
+        n = 0;
+    };
+    auto place = [&] {
+        if (n++ % across) ImGui::SameLine(0, gap);
+        shown++;
+    };
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(gap, gap));
-    int n = 0;
+
+    bool first = true;
+    for (auto& f : mineArt) {
+        auto [g, s] = SortGame(f.name);
+        if (!fits(f.name, g, s)) continue;
+        if (first) title("Your games");
+        first = false;
+        place();
+        ImGui::PushID(&f);
+        if (WallCard("f", f.name, "Moving artwork from your Steam library", kArt, f.file,
+                     set.scene == kArt && set.file == f.file, w)) {
+            set.scene = kArt;
+            set.file = f.file;
+            start();
+        }
+        ImGui::PopID();
+    }
+
+    if (state == OnlineWalls::Ready) {
+        int found = 0;
+        for (auto& o : online.List()) {
+            if (!fits(o.name, o.game, o.style)) continue;
+            if (!found) title("Online");
+            if (++found > show) continue;
+            place();
+            ImGui::PushID(&o);
+            bool busy = online.Picking(o);
+            if (WallCard("o", o.name,
+                         busy               ? "Downloading..."
+                         : o.game == o.name ? o.style
+                                            : o.game,
+                         kArt, {}, set.scene == kArt && set.file == OnlineWalls::FullFile(o), w,
+                         [&] { return online.Preview(o); }))
+                if (!JustLooking()) online.Pick(o);
+            ImGui::PopID();
+        }
+        if (found > show && Button(("Show more (" + std::to_string(found - show) + " left)").c_str(), false))
+            show += 24;
+        if (found)
+            Wrapped(
+                "Official wallpapers from xbox.com/wallpapers, free for personal use. Nightsweep adds the movement.");
+    } else if (!any || state == OnlineWalls::Failed) {
+        BeginCard("online");
+        Text("Free online wallpapers", kText, bold);
+        if (state == OnlineWalls::Loading) {
+            Wrapped("Getting the list from Xbox...");
+        } else {
+            Wrapped(
+                state == OnlineWalls::Failed
+                    ? "The list couldn't be loaded. Check your internet connection and try again."
+                    : "Hundreds of official wallpapers for Call of Duty, Halo, Minecraft, Forza and more, brought to "
+                      "life with movement. Nightsweep connects to Xbox's website to show them.");
+            if (Button(state == OnlineWalls::Failed ? "Try again" : "Show online wallpapers")) {
+                if (!JustLooking()) SetRegDword(HKEY_CURRENT_USER, kKey, L"Online", 1);
+                online.Load();
+            }
+        }
+        EndCard();
+    }
+
+    first = true;
     for (int i = 0; i < (int)kScenes.size(); i++) {
-        if (n++ % across) ImGui::SameLine();
-        if (SceneCard(kScenes[i].name, kScenes[i].about, i, set.scene == i, w)) {
+        auto& s = kScenes[i];
+        if (!game.empty() || !fits(s.name, s.about, s.style)) continue;
+        if (first) title("Animated scenes");
+        first = false;
+        place();
+        if (WallCard(s.name, s.name, s.about, i, {}, set.scene == i, w)) {
             set.scene = i;
             start();
         }
     }
-    if (n++ % across) ImGui::SameLine();
-    auto file =
-        set.file.empty() ? std::string("Choose a video, GIF or picture") : U8(PathFindFileNameW(set.file.c_str()));
-    if (SceneCard("Your own", file, -1, set.scene < 0, w)) {
-        auto v = PickFiles(a.wnd, Pick::Wallpaper);
-        if (!v.empty()) {
-            set.file = v[0];
-            set.scene = -1;
-            start();
+    if (any && !shown) Wrapped("Nothing matches. Try a different game or style.");
+
+    if (!any) {
+        title("Your own");
+        place();
+        bool mine = set.scene == kFile;
+        auto ext = Lower(PathFindExtensionW(set.file.c_str()));
+        bool still =
+            ext == L".gif" || ext == L".png" || ext == L".jpg" || ext == L".jpeg" || ext == L".bmp" || ext == L".webp";
+        if (WallCard("own", "Choose a file", mine ? U8(PathFindFileNameW(set.file.c_str())) : "A video, GIF or picture",
+                     kFile, mine && still ? set.file : L"", mine, w)) {
+            auto v = PickFiles(a.wnd, Pick::Wallpaper);
+            if (!v.empty()) {
+                set.file = v[0];
+                set.scene = kFile;
+                start();
+            }
         }
     }
     ImGui::PopStyleVar();
+    BeginCard("findmore");
+    Text("Find more", kText, bold);
+    Wrapped("Download a wallpaper from these sites, then pick it with Choose a file. GTA art comes from Rockstar.");
+    for (auto& [name, url] : {std::pair{"GTA and Red Dead", L"https://www.rockstargames.com/downloads?collection=3"},
+                              std::pair{"Pexels videos", L"https://www.pexels.com/search/videos/gaming%20background/"},
+                              std::pair{"Pixabay videos", L"https://pixabay.com/videos/search/gaming%20background/"},
+                              std::pair{"Mixkit videos", L"https://mixkit.co/free-stock-video/gaming/"}}) {
+        if (Button(name, false)) Open(url);
+        ImGui::SameLine();
+    }
+    ImGui::NewLine();
+    EndCard();
 
     BeginCard("walloptions");
+    auto apply = [&] {
+        if (JustLooking()) return;
+        SaveWall(set);
+        if (running) WallStart();
+    };
+    Row("Speed", "How fast scenes and game artwork move. Videos keep their own speed.", 228 * S, [&] {
+        if (Choice("speed", {{"Slow", 50}, {"Normal", 100}, {"Fast", 175}}, &set.speed)) apply();
+    });
+    ImGui::Separator();
+    Row("Brightness", "Dim it to make your desktop icons easier to read.", 228 * S, [&] {
+        if (Choice("light", {{"Dark", 45}, {"Dim", 70}, {"Full", 100}}, &set.light)) apply();
+    });
+    ImGui::Separator();
+    Row("Change by itself", "Moves on to the next built-in scene.", 304 * S, [&] {
+        if (Choice("change", {{"Never", 0}, {"10 min", 10}, {"30 min", 30}, {"1 hour", 60}}, &set.change)) apply();
+    });
+    ImGui::Separator();
+    Row("Extra smooth", "60 pictures a second instead of 30. Uses about twice the power.", 46 * S, [&] {
+        if (Toggle("smooth", set.smooth)) {
+            set.smooth = !set.smooth;
+            apply();
+        }
+    });
+    ImGui::Separator();
     if (a.rig.laptop) {
         Row("Rest on battery", "Stops moving while your laptop is unplugged.", 46 * S, [&] {
             if (Toggle("rest", set.restOnBattery)) {
                 set.restOnBattery = !set.restOnBattery;
-                SaveWall(set);
-                if (running) WallStart();
+                apply();
             }
         });
         ImGui::Separator();
     }
     Row("Start with Windows", "Brings your animated wallpaper back when you sign in.", 46 * S, [&] {
-        if (Toggle("login", login)) {
+        if (Toggle("login", login) && !JustLooking()) {
             if (!SetWallAtLogin(!login)) a.Say("Windows didn't allow that change.", true);
             next = 0;
         }

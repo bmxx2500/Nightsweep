@@ -4,6 +4,7 @@
 #include <shlobj.h>
 #include <algorithm>
 
+#define VALUES L"Software\\Nightsweep\\BeforeValue"
 #define TIMER L"Software\\Nightsweep\\Timer"
 static const wchar_t *kExplorer = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
                      *kLook = L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
@@ -30,7 +31,12 @@ static Tweak Explorer(const char* id, const char* name, const char* about, const
             false,
             [=] { return RegDword(HKEY_CURRENT_USER, key, value).value_or(usual) == on; },
             [=](bool x) {
-                bool ok = SetRegDword(HKEY_CURRENT_USER, key, value, x ? on : off);
+                // Some of these have more than two values, so put back the exact one that was there
+                auto was = RegDword(HKEY_CURRENT_USER, key, value);
+                auto mine = W(id);
+                if (x && was && *was != on) SetRegDword(HKEY_CURRENT_USER, VALUES, mine.c_str(), *was);
+                auto old = RegDword(HKEY_CURRENT_USER, VALUES, mine.c_str()).value_or(off);
+                bool ok = SetRegDword(HKEY_CURRENT_USER, key, value, x ? on : old == on ? off : old);
                 SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
                 Tell(L"TraySettings");
                 return ok;
@@ -79,6 +85,22 @@ std::vector<Tweak> MiscTweaks() {
                          1));
     t.push_back(Explorer("hidden", "Show hidden files", "Shows files and folders that Windows normally hides.",
                          L"Hidden", 1, 2, 2));
+    t.push_back(Explorer("thispc", "Open File Explorer at This PC", "Shows your drives first instead of recent files.",
+                         L"LaunchTo", 1, 2, 2));
+    t.push_back(Explorer("compact", "Compact file lists", "Fits more files on the screen in File Explorer.",
+                         L"UseCompactMode", 1, 0, 0));
+    t.push_back(Explorer("shake", "Stop windows hiding when you shake one",
+                         "Dragging a window quickly won't minimise the others.", L"DisallowShaking", 1, 0, 0));
+    t.push_back(Explorer("taskview", "Hide the Task view button", "Frees up space on the taskbar.",
+                         L"ShowTaskViewButton", 0, 1, 1));
+    t.push_back(Explorer("search", "Hide the taskbar search box", "You can still press the Windows key and type.",
+                         L"SearchboxTaskbarMode", 0, 2, 2, L"Software\\Microsoft\\Windows\\CurrentVersion\\Search"));
+    static const wchar_t* cdm = L"Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager";
+    t.push_back(Explorer("tips", "Turn off Windows tips",
+                         "Stops tips and suggestions popping up while you use your PC.",
+                         L"SubscribedContent-338389Enabled", 0, 1, 1, cdm));
+    t.push_back(Explorer("adid", "Turn off your advertising ID", "Apps can't use it to show you personalised adverts.",
+                         L"Enabled", 0, 1, 1, L"Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo"));
     if (!Windows11()) return t;
     t.push_back(Explorer("left", "Move the taskbar buttons to the left", "Puts Start back in the corner.", L"TaskbarAl",
                          0, 1, 1));
@@ -88,6 +110,8 @@ std::vector<Tweak> MiscTweaks() {
     t.push_back(Explorer("endtask", "Add End task to the taskbar",
                          "Right-click a frozen app on the taskbar to force it to close.", L"TaskbarEndTask", 1, 0, 0,
                          dev.c_str()));
+    t.push_back(Explorer("startads", "Turn off suggestions in Start", "Stops Start recommending apps and tips.",
+                         L"Start_IrisRecommendations", 0, 1, 1));
     t.push_back(
         {"menu", "Use the full right-click menu",
          "Skips \"Show more options\". Sign out and back in to see the change.", false, false,

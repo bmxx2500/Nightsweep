@@ -6,6 +6,8 @@
 #include "history.h"
 #include "important.h"
 #include "laptop.h"
+#include "library.h"
+#include "online.h"
 #include "media.h"
 #include "misc.h"
 #include "parts.h"
@@ -93,6 +95,15 @@ static void Pictures(const fs::path& T) {
         OK(name + " has a picture", colours.size() > 200);
         OK(name + " moves", moved > w * h / 50);
     }
+    p.light = .5f;
+    p.DrawScene(0, 20, to.Get(), w, h);
+    auto dim = read();
+    p.light = 1;
+    p.DrawScene(0, 20, to.Get(), w, h);
+    auto full = read();
+    uint64_t sum[2]{};
+    for (size_t k = 0; k < full.size(); k++) sum[0] += dim[k] >> 16 & 255, sum[1] += full[k] >> 16 & 255;
+    OK("dims the picture", sum[0] > sum[1] * 4 / 10 && sum[0] < sum[1] * 6 / 10);
     OK("ignores a scene that isn't there", !p.DrawScene(-1, 0, to.Get(), w, h) && !p.DrawScene(99, 0, to.Get(), w, h));
 
     // One pixel, two frames: red for 0.1 seconds, then green
@@ -116,6 +127,75 @@ static void Pictures(const fs::path& T) {
         OK("shows the second frame", show(.11) == 0x00ff00);
         OK("starts again", show(.22) == 0x0000ff);
     }
+    if (m) {
+        OK("draws game artwork " + p.error, p.DrawArt(m->view.Get(), m->w, m->h, 20, to.Get(), w, h));
+        auto a = read();
+        p.DrawArt(m->view.Get(), m->w, m->h, 23, to.Get(), w, h);
+        OK("game artwork moves", a != read());
+    }
+
+    // A dummy Steam folder with artwork in the places Steam has used
+    auto steam = T / "wallsteam";
+    for (auto* id : {"11", "12", "13", "14"})
+        Put(steam / "steamapps" / (std::string("appmanifest_") + id + ".acf"),
+            std::string("\"AppState\" { \"appid\" \"") + id + "\" \"name\" \"Game " + id +
+                "\" \"installdir\" \"g\" \"SizeOnDisk\" \"5\" }");
+    Put(steam / "appcache/librarycache/11/library_hero.jpg", "x");
+    Put(steam / "appcache/librarycache/12/ab12/library_hero.jpg", "x");
+    Put(steam / "appcache/librarycache/13_library_hero.jpg", "x");
+    auto art = GameArt(steam.wstring());
+    OK("finds artwork for each game", art.size() == 3 && art[0].name == "Game 11" && art[2].name == "Game 13");
+    OK("copes without Steam", GameArt(L"").empty());
+
+    // The online list, with dummy entries: a pair with and without a logo, an advert, an event and two bad addresses
+    auto entry = [](std::string title, std::string cat, char id, std::string end = ".jpg") {
+        auto pic = [&](char k) {
+            std::string a(2, id), b(2, k);
+            return "/" + a + "/" + b + "/" + a + b + "0000-1111-2222-3333-444444444444" + end + "?n=x.jpg";
+        };
+        return "{\"title\": \"" + title + "\", \"category\": \"" + cat + "\", \"preview\": \"" + pic('0') +
+               "\", \"widescreen\": \"" + pic('1') + "\"},\n";
+    };
+    auto list = ReadOnlineList("wallpapers = [" + entry("Call of Duty\\u00ae: Test Ops", "games", 'a') +
+                               entry("Call of Duty\xC2\xAE: Test Ops (Logoless)", "games", 'b') +
+                               entry("My \\\"Odd} Game\\\" - Part 2", "games, events", 'c', ".png") +
+                               entry("XBOX Design Lab", "games", 'd') + entry("A meeting", "events", 'e') +
+                               entry("Halo", "games", 'f', ".exe") + entry("Halo", "games", 'z') + "{\"title\": \"cut");
+    OK("reads the online list", list.size() == 2 && list[0].name == "Call of Duty: Test Ops" &&
+                                    list[0].preview.starts_with("/bb/00/bb00") && list[0].full.starts_with("/bb/11/"));
+    OK("sorts online games", list.size() == 2 && list[0].game == "Call of Duty" && list[0].style == "Shooters" &&
+                                 list[1].game == "My \"Odd} Game\"");
+    OK("matches games however they're written",
+       SortGame("Call of Duty\xC2\xAE: Black Ops III").first == "Call of Duty" &&
+           SortGame("Forza Horizon 6: Series 4").first == "Forza Horizon" &&
+           SortGame("Assassin\xE2\x80\x99s Creed Valhalla").first == "Assassin's Creed");
+    OK("copes with a broken list", ReadOnlineList("").empty() && ReadOnlineList("<html>{\"").empty());
+    auto address = "/bb/00/bb000000-1111-2222-3333-444444444444.jpg";
+    OK("only accepts real picture addresses",
+       SafePicture(address) && !SafePicture("/../../..000000-1111-2222-3333-444444444444.jpg") &&
+           !SafePicture("/bb/00/bb000000-1111-2222-3333-444444444444.exe") && !SafePicture(""));
+    std::string page;
+    OK("only downloads from Xbox", !Fetch(L"https://example.com/", 1000, {}, &page) &&
+                                       !Fetch(L"http://www.xbox.com/", 1000, {}, &page) &&
+                                       !Fetch(L"https://www.xbox.com.example.com/", 1000, {}, &page) &&
+                                       !Fetch(L"https://user@example.com/www.xbox.com", 1000, {}, &page));
+    for (auto& sc : kScenes)
+        OK(std::string(sc.name) + " can be filtered",
+           std::any_of(kStyles.begin(), kStyles.end(), [&](auto* k) { return !strcmp(k, sc.style); }));
+
+    // Tidying up only removes this app's own older downloads
+    auto realLocal = Env(L"LOCALAPPDATA");
+    SetEnvironmentVariableW(L"LOCALAPPDATA", (T / "walllocal").c_str());
+    auto kept = T / "walllocal/Nightsweep/Wallpapers";
+    Put(kept / "bb000000-1111-2222-3333-444444444444.jpg", "x");
+    Put(kept / "bb110000-1111-2222-3333-444444444444.jpg", "x");
+    Put(kept / "my holiday.jpg", "x");
+    OK("knows where downloads go", !list.empty() && fs::exists(OnlineWalls::FullFile(list[0])));
+    if (!list.empty()) OnlineWalls::Tidy(OnlineWalls::FullFile(list[0]));
+    OK("keeps the current download and other files",
+       fs::exists(kept / "bb110000-1111-2222-3333-444444444444.jpg") && fs::exists(kept / "my holiday.jpg") &&
+           !fs::exists(kept / "bb000000-1111-2222-3333-444444444444.jpg"));
+    SetEnvironmentVariableW(L"LOCALAPPDATA", realLocal.c_str());
     Put(T / "wall/bad.gif", "not a picture");
     OK("refuses a broken file", !OpenMedia((T / "wall/bad.gif").wstring(), dev.Get(), ctx.Get(), why) && !why.empty());
     OK("refuses a missing file",
@@ -652,6 +732,23 @@ int wmain(int argc, wchar_t** argv) {
     OK("ignores a scene that doesn't exist", LoadWall().scene == 0);
     SaveWall({-1, L"", true});
     OK("ignores an empty file", LoadWall().scene == 0);
+    OK("ignores missing game artwork", (SaveWall({kArt, L"", true}), LoadWall().scene == 0));
+    WallSettings all{kArt, L"C:\\h.jpg", true, 50, 45, 30, true};
+    SaveWall(all);
+    auto back = LoadWall();
+    OK("remembers every wallpaper option", back.scene == kArt && back.speed == 50 && back.light == 45 &&
+                                               back.change == 30 && back.smooth && back.file == all.file);
+    all.speed = 9999;
+    all.light = 0;
+    SaveWall(all);
+    OK("keeps options sensible", LoadWall().speed == 200 && LoadWall().light == 25);
+    const wchar_t* searchKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Search";
+    SetRegDword(HKEY_CURRENT_USER, searchKey, L"SearchboxTaskbarMode", 3);
+    for (auto& t : extra)
+        if (t.id == "search")
+            OK("puts back the exact search box style",
+               Apply(t, true) && RegDword(HKEY_CURRENT_USER, searchKey, L"SearchboxTaskbarMode") == 0u &&
+                   PutBack(extra) && RegDword(HKEY_CURRENT_USER, searchKey, L"SearchboxTaskbarMode") == 3u);
     OK("wallpaper starts with Windows only when asked",
        !WallAtLogin() && SetWallAtLogin(true) && WallAtLogin() && SetWallAtLogin(false) && !WallAtLogin());
 

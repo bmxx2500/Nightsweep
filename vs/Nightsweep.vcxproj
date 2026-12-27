@@ -37,7 +37,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
-      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;d3d11.lib;d3dcompiler.lib;windowscodecs.lib;mfuuid.lib;dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;d3d11.lib;d3dcompiler.lib;windowscodecs.lib;mfuuid.lib;winhttp.lib;dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
@@ -54,7 +54,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
-      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;d3d11.lib;d3dcompiler.lib;windowscodecs.lib;mfuuid.lib;dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;d3d11.lib;d3dcompiler.lib;windowscodecs.lib;mfuuid.lib;winhttp.lib;dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -88,6 +88,8 @@
     <ClCompile Include="..\src\core\misc.cpp"></ClCompile>
     <ClCompile Include="..\src\wallpaper\painter.cpp"></ClCompile>
     <ClCompile Include="..\src\wallpaper\media.cpp"></ClCompile>
+    <ClCompile Include="..\src\wallpaper\library.cpp"></ClCompile>
+    <ClCompile Include="..\src\wallpaper\online.cpp"></ClCompile>
     <ClCompile Include="..\src\wallpaper\wallpaper.cpp"></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui.cpp"><WarningLevel>Level3</WarningLevel></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui_draw.cpp"><WarningLevel>Level3</WarningLevel></ClCompile>
@@ -115,6 +117,8 @@
     <ClInclude Include="..\src\core\misc.h" />
     <ClInclude Include="..\src\wallpaper\painter.h" />
     <ClInclude Include="..\src\wallpaper\media.h" />
+    <ClInclude Include="..\src\wallpaper\library.h" />
+    <ClInclude Include="..\src\wallpaper\online.h" />
     <ClInclude Include="..\src\wallpaper\wallpaper.h" />
     <ClInclude Include="..\third_party\imgui\imgui.h" />
     <ClInclude Include="..\third_party\imgui\imconfig.h" />

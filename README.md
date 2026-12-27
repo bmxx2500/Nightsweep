@@ -21,14 +21,14 @@ A purple and black PC optimiser for Windows. It finds junk, big files and games 
 | **Startup** | Choose which apps open with Windows |
 | **Boost** | Laptop game mode, Windows' Game Mode, power plan and other settings you can switch back, plus restore points and Windows repair |
 | **Upgrades** | Parts that fit your PC, an FPS graph for eight games, and links to buy them new |
-| **Misc** | Animated wallpaper, Windows tweaks, a turn-off timer and a battery health report |
+| **Misc** | Animated wallpaper with filters by game and style: free online wallpapers, your Steam games, built-in scenes or your own videos, Windows tweaks, a turn-off timer and a battery health report |
 | **Logs** | Everything it has cleared, moved or changed |
 
 ![The Debloat page listing built-in apps with their sizes](docs/images/debloat.png)
 
 ![The Upgrades page comparing FPS for an i5-9400F with an RTX 2060 and an RTX 5060](docs/images/upgrades.png)
 
-![The Misc page with six animated wallpaper scenes](docs/images/misc.png)
+![The Misc page with animated gaming wallpapers](docs/images/misc.png)
 
 FPS figures are estimates worked out from [TechSpot](https://www.techspot.com/bestof/cpu-value-24-25/) and [Tom's Hardware](https://www.tomshardware.com/reviews/gpu-hierarchy,4388.html) tests. The numbers and how they're used are in [`src/core/parts.cpp`](src/core/parts.cpp).
 
@@ -44,7 +44,7 @@ FPS figures are estimates worked out from [TechSpot](https://www.techspot.com/be
 - Your own files go to the Recycle Bin instead.
 - Temporary files from the last day are always kept.
 - It won't turn off Windows Security.
-- Nothing is sent anywhere. The log stays on your PC, in `%LOCALAPPDATA%\Nightsweep`.
+- Nothing about you or your PC is sent anywhere. If you choose to show online wallpapers, the app downloads them from Xbox's website. The log stays on your PC, in `%LOCALAPPDATA%\Nightsweep`.
 
 ![The warning shown for an important file: its name, why it matters, and buttons to keep or delete it](docs/images/warning.png)
 
@@ -69,7 +69,7 @@ build-vs\Release\Tests.exe C:\nightsweep-test
 
 ```
 src/core/         Scanning, cleaning, games, startup and settings. No interface code.
-src/wallpaper/    Animated wallpaper: scenes, videos and GIFs
+src/wallpaper/    Animated wallpaper: scenes, videos, GIFs, game artwork and the online list
 src/app/          The window, menu and purple and black controls
 src/app/pages/    One file for each page
 tests/            Safety tests
@@ -87,7 +87,7 @@ To change what Clean-up can clear, start with the `kSpots` table in [`src/core/c
 
 ## Publish a new version
 
-Update `docs/release-notes.md` and the version in `res/app.rc`, `CMakeLists.txt` and `src/core/util.h`, then push a tag such as `v1.5.1`. GitHub builds the app, runs the tests and publishes the release.
+Update `docs/release-notes.md` and the version in `res/app.rc`, `CMakeLists.txt` and `src/core/util.h`, then push a tag such as `v1.6.1`. GitHub builds the app, runs the tests and publishes the release.
 
 ## Licence
 

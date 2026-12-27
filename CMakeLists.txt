@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Nightsweep VERSION 1.5.0 LANGUAGES CXX RC)
+project(Nightsweep VERSION 1.6.0 LANGUAGES CXX RC)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")   # one exe, no extra installs
@@ -33,10 +33,12 @@ target_link_libraries(core PUBLIC shell32 ole32 advapi32 user32 powrprof bcrypt 
 add_library(wallpaper STATIC
   src/wallpaper/painter.cpp
   src/wallpaper/media.cpp
+  src/wallpaper/library.cpp
+  src/wallpaper/online.cpp
   src/wallpaper/wallpaper.cpp)
 target_include_directories(wallpaper PUBLIC src/wallpaper)
 target_compile_options(wallpaper PRIVATE /W4)
-target_link_libraries(wallpaper PUBLIC core d3d11 d3dcompiler windowscodecs mfuuid)
+target_link_libraries(wallpaper PUBLIC core d3d11 d3dcompiler windowscodecs mfuuid winhttp)
 
 add_executable(Nightsweep WIN32
   src/app/main.cpp

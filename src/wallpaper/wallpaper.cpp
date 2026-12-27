@@ -20,7 +20,14 @@ WallSettings LoadWall() {
     s.scene = (int)RegDword(HKEY_CURRENT_USER, KEY, L"Scene").value_or(0);
     s.file = RegText(HKEY_CURRENT_USER, KEY, L"File").value_or(L"");
     s.restOnBattery = RegDword(HKEY_CURRENT_USER, KEY, L"RestOnBattery").value_or(1) != 0;
-    if (s.scene >= (int)kScenes.size() || s.scene < -1 || (s.scene == -1 && s.file.empty())) s.scene = 0;
+    auto number = [](const wchar_t* n, int usual, int low, int high) {
+        return std::clamp((int)RegDword(HKEY_CURRENT_USER, KEY, n).value_or(usual), low, high);
+    };
+    s.speed = number(L"Speed", 100, 25, 200);
+    s.light = number(L"Light", 100, 25, 100);
+    s.change = number(L"Change", 0, 0, 1440);
+    s.smooth = number(L"Smooth", 0, 0, 1) != 0;
+    if (s.scene >= (int)kScenes.size() || s.scene < kArt || (s.scene < 0 && s.file.empty())) s.scene = 0;
     return s;
 }
 
@@ -28,6 +35,10 @@ void SaveWall(const WallSettings& s) {
     SetRegDword(HKEY_CURRENT_USER, KEY, L"Scene", (DWORD)s.scene);
     SetText(KEY, L"File", s.file);
     SetRegDword(HKEY_CURRENT_USER, KEY, L"RestOnBattery", s.restOnBattery);
+    SetRegDword(HKEY_CURRENT_USER, KEY, L"Speed", s.speed);
+    SetRegDword(HKEY_CURRENT_USER, KEY, L"Light", s.light);
+    SetRegDword(HKEY_CURRENT_USER, KEY, L"Change", s.change);
+    SetRegDword(HKEY_CURRENT_USER, KEY, L"Smooth", s.smooth);
     DelRegValue(HKEY_CURRENT_USER, KEY, L"Problem");
 }
 
@@ -54,7 +65,12 @@ static std::wstring Command() {
 
 bool WallStart() {
     if (WallAtLogin()) SetWallAtLogin(true);  // in case Nightsweep has been moved
-    if (WallRunning()) return Signal(kChanged);
+    if (WallRunning()) {
+        // After an update, an older copy may still be running that doesn't know about newer wallpapers
+        if (RegText(HKEY_CURRENT_USER, KEY, L"Running").value_or(L"") == Command() + W(kVersion))
+            return Signal(kChanged);
+        if (!WallStop()) return false;
+    }
     auto cmd = Command();
     STARTUPINFOW si{sizeof si};
     PROCESS_INFORMATION pi{};
@@ -168,6 +184,16 @@ public:
         return true;
     }
 
+    int Pace() const { return settings.smooth ? 16 : 33; }
+
+    // Moves on to the next built-in scene when it's time
+    void Change() {
+        if (settings.scene < 0 || !settings.change || resting || Now() - moved < settings.change * 60.) return;
+        settings.scene = (settings.scene + 1) % (int)kScenes.size();
+        moved = Now();
+        Close();
+    }
+
     double Now() const {
         LARGE_INTEGER n;
         QueryPerformanceCounter(&n);
@@ -176,6 +202,8 @@ public:
 
     void Load() {
         settings = LoadWall();
+        painter->light = settings.light / 100.f;
+        moved = Now();
         media.reset();
         if (settings.scene >= 0) return;
         std::string why;
@@ -294,12 +322,16 @@ public:
             return;
         }
         double t = Now();
+        moving += std::min(t - painted, .1) * settings.speed / 100.;  // so a change of speed or a pause never jumps
+        painted = t;
         bool ready = media && media->Update(t);
         for (auto& s : screens) {
             if (s.resting && !even_resting) continue;
-            bool ok =
-                media ? ready && painter->DrawPicture(media->view.Get(), media->w, media->h, s.target.Get(), s.w, s.h)
-                      : painter->DrawScene(settings.scene, t + 20, s.target.Get(), s.w, s.h);
+            bool ok = !media   ? painter->DrawScene(settings.scene, moving, s.target.Get(), s.w, s.h)
+                      : !ready ? false
+                      : settings.scene == kArt
+                          ? painter->DrawArt(media->view.Get(), media->w, media->h, moving, s.target.Get(), s.w, s.h)
+                          : painter->DrawPicture(media->view.Get(), media->w, media->h, s.target.Get(), s.w, s.h);
             if (!ok) {
                 const float dark[4] = {.043f, .035f, .063f, 1};
                 ctx->ClearRenderTargetView(s.target.Get(), dark);
@@ -320,7 +352,7 @@ private:
     WallSettings settings;
     std::vector<Screen> screens;
     Place place;
-    double tick = 0;
+    double tick = 0, moving = 20, painted = 0, moved = 0;
     LONGLONG begin = 0;
 };
 
@@ -336,6 +368,7 @@ int WallpaperMain(bool neverRest) {
     if (!wait[2]) wait[2] = CreateWaitableTimerW(nullptr, FALSE, nullptr);
     LocalFree(sa.lpSecurityDescriptor);
     ResetEvent(wait[0]);  // in case it was left over from last time
+    SetText(KEY, L"Running", Command() + W(kVersion));
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
     for (bool again = true; again;) {
@@ -364,8 +397,9 @@ int WallpaperMain(bool neverRest) {
             if (GetTickCount64() - checked > 500) {
                 wall.Fit();
                 if (!neverRest) wall.CheckRest();
+                wall.Change();
                 checked = GetTickCount64();
-                if (int want = wall.resting ? 600 : 33; want != pace) beat(pace = want);
+                if (int want = wall.resting ? 600 : wall.Pace(); want != pace) beat(pace = want);
             }
             if (!wall.resting) wall.Paint();
             if (wall.broken) {  // the graphics driver restarted

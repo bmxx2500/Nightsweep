@@ -8,7 +8,8 @@ using Microsoft::WRL::ComPtr;
 
 struct Scene {
     const char *name, *about, *code;
-    float scale;  // soft scenes are drawn smaller and stretched, which saves a lot of power
+    float scale;                 // soft scenes are drawn smaller and stretched, which saves a lot of power
+    const char* style = "Calm";  // one of kStyles, for the filters
 };
 
 extern const std::vector<Scene> kScenes;
@@ -19,6 +20,9 @@ public:
     Painter(ID3D11Device* dev, ID3D11DeviceContext* ctx);
     bool DrawScene(int scene, double seconds, ID3D11RenderTargetView* to, int w, int h);
     bool DrawPicture(ID3D11ShaderResourceView* pic, int pw, int ph, ID3D11RenderTargetView* to, int w, int h);  // fills
+    bool DrawArt(ID3D11ShaderResourceView* pic, int pw, int ph, double seconds, ID3D11RenderTargetView* to, int w,
+                 int h);
+    float light = 1;  // 0 to 1, for dimming
     std::string error;
 
 private:
@@ -30,6 +34,6 @@ private:
     ComPtr<ID3D11Buffer> cb;
     ComPtr<ID3D11SamplerState> smooth;
     ComPtr<ID3D11RasterizerState> flat;
-    ComPtr<ID3D11PixelShader> picture;
+    ComPtr<ID3D11PixelShader> picture, art;
     std::vector<ComPtr<ID3D11PixelShader>> scenes;
 };

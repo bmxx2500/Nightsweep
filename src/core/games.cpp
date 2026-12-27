@@ -43,15 +43,20 @@ static std::vector<fs::path> Files(const fs::path& dir, const wchar_t* ext) {
     return o;
 }
 
-std::vector<Game> SteamGames(const std::wstring& steam) {
-    std::vector<Game> o;
-    std::set<std::wstring> libs, seen;
-    if (steam.empty()) return o;
+std::vector<std::wstring> SteamLibraries(const std::wstring& steam) {
+    std::set<std::wstring> libs;
+    if (steam.empty()) return {};
     auto text = ReadAll(fs::path(steam) / L"steamapps" / L"libraryfolders.vdf");
-    std::error_code e;
     libs.insert(Lower(fs::path(steam).make_preferred().wstring()));
     for (size_t i = 0; (i = text.find("\"path\"", i)) != std::string::npos; i += 6)
         libs.insert(Lower(fs::path(W(Quoted(text, "path", i))).make_preferred().wstring()));
+    return {libs.begin(), libs.end()};
+}
+
+std::vector<Game> SteamGames(const std::wstring& steam) {
+    std::vector<Game> o;
+    std::set<std::wstring> seen;
+    auto libs = SteamLibraries(steam);
     for (auto& l : libs)
         for (auto& f : Files(fs::path(l) / L"steamapps", L".acf")) {
             auto t = ReadAll(f);

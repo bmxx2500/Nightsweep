@@ -38,6 +38,8 @@
     <ClCompile Include="..\src\core\misc.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\wallpaper\painter.cpp"><Filter>Wallpaper</Filter></ClCompile>
     <ClCompile Include="..\src\wallpaper\media.cpp"><Filter>Wallpaper</Filter></ClCompile>
+    <ClCompile Include="..\src\wallpaper\library.cpp"><Filter>Wallpaper</Filter></ClCompile>
+    <ClCompile Include="..\src\wallpaper\online.cpp"><Filter>Wallpaper</Filter></ClCompile>
     <ClCompile Include="..\src\wallpaper\wallpaper.cpp"><Filter>Wallpaper</Filter></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui.cpp"><Filter>ImGui</Filter></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui_draw.cpp"><Filter>ImGui</Filter></ClCompile>
@@ -63,6 +65,8 @@
     <ClInclude Include="..\src\core\misc.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\wallpaper\painter.h"><Filter>Wallpaper</Filter></ClInclude>
     <ClInclude Include="..\src\wallpaper\media.h"><Filter>Wallpaper</Filter></ClInclude>
+    <ClInclude Include="..\src\wallpaper\library.h"><Filter>Wallpaper</Filter></ClInclude>
+    <ClInclude Include="..\src\wallpaper\online.h"><Filter>Wallpaper</Filter></ClInclude>
     <ClInclude Include="..\src\wallpaper\wallpaper.h"><Filter>Wallpaper</Filter></ClInclude>
     <ClInclude Include="..\third_party\imgui\imgui.h"><Filter>ImGui</Filter></ClInclude>
     <ClInclude Include="..\third_party\imgui\imconfig.h"><Filter>ImGui</Filter></ClInclude>
