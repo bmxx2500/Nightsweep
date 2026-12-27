@@ -1,3 +1,4 @@
+#include "discord.h"
 #include "pages.h"
 #include "wallpaper.h"
 #include "widgets.h"
@@ -127,6 +128,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR args, int show) {
     if (wcsstr(args, L"--wallpaper-always")) return WallpaperMain(true);  // for testing behind other windows
 #endif
     if (wcsstr(args, L"--wallpaper")) return WallpaperMain();  // the copy that draws on the desktop
+    if (wcsstr(args, L"--discord")) return DiscordMain();      // the copy that keeps a Discord status showing
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     WNDCLASSEXW wc{sizeof wc,
                    CS_CLASSDC,

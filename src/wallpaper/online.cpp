@@ -154,7 +154,7 @@ static const Series kSeries[] = {
 };
 
 // Curly quotes and dashes become plain ones, and trade mark signs go, so names match however they are written
-static std::string Plain(std::string s) {
+std::string PlainText(std::string s) {
     static const std::pair<const char*, const char*> swaps[] = {
         {"\xC2\xAE", ""},       {"\xE2\x84\xA2", ""},  {"\xC2\xA0", " "},     {"\xE2\x80\x99", "'"},
         {"\xE2\x80\x98", "'"},  {"\xE2\x80\x93", "-"}, {"\xE2\x80\x94", "-"}, {"\xE2\x80\x9C", "\""},
@@ -168,14 +168,14 @@ static std::string Plain(std::string s) {
 }
 
 std::pair<std::string, std::string> SortGame(const std::string& raw) {
-    auto name = Plain(raw);
+    auto name = PlainText(raw);
     const char* other = kStyles.back();
     for (auto& s : kSeries)
         if (!_strnicmp(name.c_str(), s.start, strlen(s.start)))
             return {s.name ? s.name : s.start, s.style ? s.style : other};
     auto cut = name.size();
     for (auto* x : {":", " - ", " (", ", Season", " Launch", " Season "}) cut = std::min(cut, name.find(x));
-    auto game = Plain(name.substr(0, cut));
+    auto game = PlainText(name.substr(0, cut));
     return {game.empty() ? name : game, other};
 }
 
@@ -190,7 +190,7 @@ bool SafePicture(const std::string& p) {
 }
 
 // One piece of text from the list, with its \ codes turned back into letters
-static std::string Field(std::string_view t, const char* key) {
+std::string JsonText(std::string_view t, const char* key) {
     auto k = t.find("\"" + std::string(key) + "\"");
     if (k == t.npos || (k = t.find(':', k)) == t.npos || (k = t.find('"', k)) == t.npos) return {};
     std::string o;
@@ -225,11 +225,11 @@ std::vector<OnlineWall> ReadOnlineList(const std::string& text) {
         std::string_view t(text.data() + i, e - i);
         i = e;
         auto path = [&](const char* key) {
-            auto p = Field(t, key);
+            auto p = JsonText(t, key);
             return p.substr(0, p.find('?'));
         };
-        OnlineWall w{Plain(Field(t, "title")), "", "", path("preview"), path("widescreen")};
-        if (w.name.empty() || Field(t, "category").find("games") == std::string::npos || !SafePicture(w.preview) ||
+        OnlineWall w{PlainText(JsonText(t, "title")), "", "", path("preview"), path("widescreen")};
+        if (w.name.empty() || JsonText(t, "category").find("games") == std::string::npos || !SafePicture(w.preview) ||
             !SafePicture(w.full))
             continue;
         bool advert = false;  // Xbox's own promotions, not games
@@ -251,7 +251,11 @@ std::vector<OnlineWall> ReadOnlineList(const std::string& text) {
     return v;
 }
 
-bool AllowedSite(const std::wstring& host) { return host == L"www.xbox.com" || host == L"assets.xboxservices.com"; }
+bool AllowedSite(const std::wstring& host) {
+    // Steam's pictures and trailers come from whichever of its own servers is nearest, such as video.akamai
+    return host == L"www.xbox.com" || host == L"assets.xboxservices.com" || host == L"store.steampowered.com" ||
+           ((host.starts_with(L"shared.") || host.starts_with(L"video.")) && host.ends_with(L".steamstatic.com"));
+}
 
 bool Fetch(const std::wstring& url, size_t max, std::stop_token st, std::string* out) {
     out->clear();
@@ -311,29 +315,28 @@ std::wstring OnlineWalls::OldFile(const OnlineWall& w) {
     return Env(L"LOCALAPPDATA") + L"\\Nightsweep\\Wallpapers\\" + W(w.full.substr(7));
 }
 
-std::wstring OnlineWalls::FullFile(const OnlineWall& w) {
+std::wstring DownloadName(const std::string& from, const std::string& code, const std::wstring& ending) {
     std::wstring name;
-    for (wchar_t c : W(w.name)) {
-        if (c == L':')
+    for (wchar_t c : W(from)) {
+        if (c == L':' || c == L'|')
             name += L" -";
         else if (c >= 32 && !wcschr(L"<>\"/\\|?*", c))
             name += c;
     }
+    for (size_t i; (i = name.find(L"  ")) != name.npos;) name.erase(i, 1);
     if (name.size() > 80) name.resize(80);
     if (!name.empty() && name.back() >= 0xD800 && name.back() < 0xDC00) name.pop_back();  // half a letter
     while (!name.empty() && name.back() == L' ') name.pop_back();
-    // The start of its address keeps two wallpapers with the same name apart
-    return DownloadFolder() + L"\\" + name + L" (" + W(w.full.substr(7, 8)) + L")" + W(w.full.substr(43));
+    return DownloadFolder() + L"\\" + name + L" (" + W(code) + L")" + ending;
 }
 
-// Downloads a picture unless it is already there. It only gets its real name once it is complete.
-static bool Save(const std::string& from, const std::wstring& to, size_t max, std::stop_token st) {
+std::wstring OnlineWalls::FullFile(const OnlineWall& w) {
+    return DownloadName(w.name, w.full.substr(7, 8), W(w.full.substr(43)));  // the start of its address
+}
+
+bool WriteWhole(const std::wstring& to, const std::string& data) {
     std::error_code e;
-    if (to.empty() || !SafePicture(from)) return false;
-    if (fs::is_regular_file(to, e)) return true;
-    std::string data;
-    if (!Fetch(L"https://assets.xboxservices.com/assets" + W(from), max, st, &data)) return false;
-    if (!data.starts_with("\xFF\xD8\xFF") && !data.starts_with("\x89PNG")) return false;
+    if (to.empty() || data.empty()) return false;
     fs::create_directories(fs::path(to).parent_path(), e);
     auto part = to + L"." + std::to_wstring(GetCurrentProcessId()) + L".part";  // two copies may be open
     {
@@ -351,11 +354,26 @@ static bool Save(const std::string& from, const std::wstring& to, size_t max, st
     return fs::is_regular_file(to, e);
 }
 
-OnlineWalls::~OnlineWalls() {
-    for (auto& w : workers) w.request_stop();
+// Downloads a picture unless it is already there
+bool SavePicture(const std::wstring& url, const std::wstring& to, size_t max, std::stop_token st) {
+    std::error_code e;
+    if (fs::is_regular_file(to, e)) return true;
+    std::string data;
+    return Fetch(url, max, st, &data) && (data.starts_with("\xFF\xD8\xFF") || data.starts_with("\x89PNG")) &&
+           WriteWhole(to, data);
 }
 
-void OnlineWalls::Work(std::stop_token st) {
+static bool Save(const std::string& from, const std::wstring& to, size_t max, std::stop_token st) {
+    return !to.empty() && SafePicture(from) &&
+           SavePicture(L"https://assets.xboxservices.com/assets" + W(from), to, max, st);
+}
+
+void Workers::Finish() {
+    for (auto& w : workers) w.request_stop();
+    workers.clear();  // waits for them
+}
+
+void Workers::Work(std::stop_token st) {
     while (true) {
         std::function<void(std::stop_token)> job;
         {
@@ -369,7 +387,7 @@ void OnlineWalls::Work(std::stop_token st) {
     }
 }
 
-void OnlineWalls::Add(std::function<void(std::stop_token)> job, bool first) {  // with m held
+void Workers::Add(std::function<void(std::stop_token)> job, bool first) {
     first ? jobs.push_front(std::move(job)) : jobs.push_back(std::move(job));
     while (workers.size() < 4) workers.emplace_back([this](std::stop_token st) { Work(st); });
     wake.notify_one();

@@ -1,10 +1,12 @@
 // Extras: animated wallpaper, Windows tweaks and timers.
 #include "../pages.h"
+#include "misc_parts.h"
 #include "library.h"
 #include "media.h"
 #include "online.h"
 #include "painter.h"
 #include "tools.h"
+#include "trailers.h"
 #include "wallpaper.h"
 
 #include <imgui_internal.h>
@@ -73,7 +75,11 @@ static ImTextureID Preview(int scene, const std::wstring& file, bool moving) {
         if (scene < 0 && !t.media) t.media = OpenMedia(file, Graphics(), GraphicsContext(), why);
         auto* m = t.media.get();
         if (scene < 0 && !m) return (ImTextureID)(intptr_t)t.view.Get();  // it has been deleted since
-        if (m) m->Update(want);
+        if (m && !m->Update(want)) {  // a video takes a moment to show its first picture
+            if ((t.failed = m->Failed())) return 0;
+            animating = true;
+            return t.shown < 0 ? 0 : (ImTextureID)(intptr_t)t.view.Get();
+        }
         if (!m)
             painter->DrawScene(scene, want, t.target.Get(), kThumbW, kThumbH);
         else if (scene == kArt)
@@ -150,8 +156,7 @@ static bool Chips(const char** now) {
     return changed;
 }
 
-// A few choices side by side. True when a different one is picked.
-static bool Choice(const char* id, std::initializer_list<std::pair<const char*, int>> all, int* now, float wide = 76) {
+bool Choice(const char* id, std::initializer_list<std::pair<const char*, int>> all, int* now, float wide) {
     auto* d = ImGui::GetWindowDrawList();
     bool changed = false;
     float each = wide * S, h = 32 * S;
@@ -176,8 +181,7 @@ static bool Choice(const char* id, std::initializer_list<std::pair<const char*, 
     return changed;
 }
 
-// Name and explanation on the left, and room for a control on the right
-static void Row(const char* name, const char* about, float width, const std::function<void()>& control) {
+void Row(const char* name, const char* about, float width, const std::function<void()>& control) {
     float y = ImGui::GetCursorPosY();
     ImGui::BeginGroup();
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(12 * S, 1 * S));
@@ -193,8 +197,7 @@ static void Row(const char* name, const char* about, float width, const std::fun
     ImGui::Dummy({0, 0});
 }
 
-// The developer build that takes pictures of the pages must never change the real wallpaper
-static bool JustLooking() {
+bool JustLooking() {
 #ifdef NIGHTSWEEP_SHOTS
     return true;
 #else
@@ -255,6 +258,11 @@ static void Wallpaper(App& a) {
     static char find[40];
     static int show = 12;
     static OnlineWalls online(a.wnd);
+    static LiveWalls live(a.wnd);
+    static bool liveOn = false;
+    static int liveShow = 6, part = (int)Part::Middle;
+    static LiveGame open;  // the game whose trailers are showing
+    static std::vector<LiveGame> liveGames;
     static const wchar_t kKey[] = L"Software\\Nightsweep\\Wallpaper";
     static bool asked = false, counted = false, moved = false, allSaved = false;
     static std::vector<FoundWall> saved;
@@ -270,8 +278,10 @@ static void Wallpaper(App& a) {
     if (!asked) {
         asked = true;
         bool on = RegDword(HKEY_CURRENT_USER, kKey, L"Online").value_or(0) == 1;
+        liveOn = RegDword(HKEY_CURRENT_USER, kKey, L"Live").value_or(0) == 1;
 #ifdef NIGHTSWEEP_SHOTS
         on = !Env(L"NIGHTSWEEP_ONLINE").empty();
+        liveOn = !Env(L"NIGHTSWEEP_LIVE").empty();
 #endif
         if (on) online.Load();
     }
@@ -284,6 +294,12 @@ static void Wallpaper(App& a) {
         for (auto& f : mineArt) n[SortGame(f.name).first]++;
         if (state == OnlineWalls::Ready)
             for (auto& w : online.List()) n[w.game]++;
+        liveGames = InstalledLive(mineArt);  // yours first
+        for (auto& g : kLiveGames)
+            if (std::none_of(liveGames.begin(), liveGames.end(), [&](auto& x) { return x.id == g.id; }))
+                liveGames.push_back(g);
+        if (liveOn)
+            for (auto& g : liveGames) n[SortGame(g.name).first]++;
         games.assign(n.begin(), n.end());
         std::sort(games.begin(), games.end(),
                   [](auto& x, auto& y) { return _stricmp(x.first.c_str(), y.first.c_str()) < 0; });
@@ -294,6 +310,17 @@ static void Wallpaper(App& a) {
             a.Say("That wallpaper couldn't be downloaded. Check your internet connection.", true);
         else {
             set.scene = kArt;
+            set.file = file;
+            start();
+            look = 0;
+            a.Log({0, "Downloaded", U8(file)});
+        }
+    }
+    if (live.TakePicked(&file)) {
+        if (file.empty())
+            a.Say("That trailer couldn't be downloaded. Check your internet connection and free space.", true);
+        else {
+            set.scene = kFile;
             set.file = file;
             start();
             look = 0;
@@ -348,7 +375,11 @@ static void Wallpaper(App& a) {
         ImGui::EndCombo();
     }
     changed |= Chips(&style);
-    if (changed) show = 12;
+    if (changed) {
+        show = 12;
+        liveShow = 6;
+        open = {};
+    }
     bool surprise = Button("Surprise me", false);
     ImGui::SameLine();
     ImGui::AlignTextToFramePadding();
@@ -375,6 +406,100 @@ static void Wallpaper(App& a) {
         shown++;
     };
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(gap, gap));
+
+    // Clips from the official trailers on Steam, for real movement
+    auto thumb = [&](const Trailer& t) { return live.Thumb(t); };
+    if (!liveOn) {
+        if (!any) {
+            BeginCard("live");
+            Text("Live game wallpapers", kText, bold);
+            Wrapped(
+                "Real moving video for GTA V, Call of Duty, Cyberpunk 2077, Elden Ring and any other game on Steam. "
+                "Nightsweep connects to Steam's store and cuts a silent clip from the official trailer you pick.");
+            if (Button("Show live wallpapers")) {
+                if (!JustLooking()) SetRegDword(HKEY_CURRENT_USER, kKey, L"Live", 1);
+                liveOn = true;
+                counted = false;
+            }
+            EndCard();
+        }
+    } else if (open.id) {
+        title(("Live: " + open.name).c_str());
+        if (Button("Back to all games", false)) {
+            open = {};
+        } else {
+            ImGui::SameLine();
+            Choice("part", {{"Start", 0}, {"Middle", 1}, {"End", 2}, {"All of it", 3}}, &part, 84);
+            Wrapped(part == (int)Part::All
+                        ? "Click a trailer to use it. All of it can be a download of 150 MB."
+                        : "Click a trailer to use 30 seconds of it. Not the bit you wanted? Try another part.");
+            auto found = live.Trailers(open.id);
+            if (found->failed)
+                Wrapped("Steam didn't answer. Trying again in half a minute.");
+            else if (!found->ready)
+                Wrapped("Getting the trailers from Steam...");
+            else if (found->trailers.empty())
+                Wrapped("This game doesn't have any trailers on Steam.");
+            for (auto& t : found->trailers) {
+                place();
+                ImGui::PushID(t.id);
+                int done = live.Progress(t);
+                auto to = LiveWalls::File(open.name, t, (Part)part);
+                auto name = t.name;  // without the game's name, which is already at the top
+                if (!_strnicmp(name.c_str(), open.name.c_str(), open.name.size())) name.erase(0, open.name.size());
+                name.erase(0, name.find_first_not_of(" |:-"));
+                if (WallCard("t", name.empty() ? open.name : name,
+                             done >= 0 ? "Downloading... " + std::to_string(done) + "%" : "Official trailer", kArt, {},
+                             set.scene == kFile && Lower(set.file) == Lower(to), w, [&] { return thumb(t); }))
+                    if (!JustLooking()) live.Pick(open.name, t, (Part)part);
+                ImGui::PopID();
+            }
+        }
+    } else {
+        // Anything typed is also looked up on Steam, once you pause
+        static std::string typed;
+        static double since = 0;
+        if (typed != find) {
+            typed = find;
+            since = ImGui::GetTime();
+        }
+        bool ask = typed.size() > 2;
+        if (ask && ImGui::GetTime() - since > .7) live.Search(typed);
+        if (ask && ImGui::GetTime() - since <= .7) animating = true;
+        std::vector<LiveGame> matches;
+        for (auto& g : liveGames) {
+            auto [series, s] = SortGame(g.name);
+            if (fits(g.name, series, s)) matches.push_back(g);
+        }
+        if (ask)
+            for (auto& g : live.Results()) {
+                auto [series, s] = SortGame(g.name);
+                if ((game.empty() || game == series) && (!style || s == style) &&
+                    std::none_of(matches.begin(), matches.end(), [&](auto& x) { return x.id == g.id; }))
+                    matches.push_back(g);
+            }
+        if (!matches.empty() || (ask && live.Searching())) title("Live game wallpapers");
+        for (int i = 0; i < std::min(liveShow, (int)matches.size()); i++) {
+            auto& g = matches[i];
+            place();
+            ImGui::PushID(g.id);
+            std::shared_ptr<const LiveWalls::Found> found;
+            if (ImGui::IsRectVisible({w, w * 9 / 16})) found = live.Trailers(g.id);
+            int n2 = found && found->ready ? (int)found->trailers.size() : -1;
+            if (WallCard("g", g.name,
+                         n2 == 0  ? "No trailers on Steam"
+                         : n2 > 0 ? Plural(n2, "trailer") + " to choose from"
+                                  : "Official trailers",
+                         kArt, {}, false, w, [&] { return n2 > 0 ? thumb(found->trailers[0]) : std::wstring(); }))
+                open = g;
+            ImGui::PopID();
+        }
+        if ((int)matches.size() > liveShow &&
+            Button(("Show more (" + std::to_string(matches.size() - liveShow) + " left)##live").c_str(), false))
+            liveShow += 12;
+        if (ask && live.Searching()) Wrapped("Looking for more on Steam...");
+        if (!matches.empty() && !any) Wrapped("Type any game in the search box to find it on Steam.");
+    }
 
     bool first = true;
     for (auto& f : mineArt) {
@@ -409,7 +534,7 @@ static void Wallpaper(App& a) {
         ImGui::PushID(U8(f.file).c_str());
         bool still = IsStill(f.file);
         int kind = still ? kArt : kFile;
-        if (WallCard("d", f.name, still ? "Picture on this PC" : "Video or GIF on this PC", kind, still ? f.file : L"",
+        if (WallCard("d", f.name, still ? "Picture on this PC" : "Video or GIF on this PC", kind, f.file,
                      set.scene < 0 && Lower(set.file) == Lower(f.file), w)) {
             set.scene = kind;
             set.file = f.file;
@@ -545,6 +670,19 @@ static void Wallpaper(App& a) {
     Row("Add movement to pictures", "Slow panning, sparks and light. Turn it off for a still picture.", 46 * S, [&] {
         if (Toggle("motion", set.motion)) {
             set.motion = !set.motion;
+            apply();
+        }
+    });
+    ImGui::Separator();
+    Row("Weather and lights", "Falls over any wallpaper, even videos.", 6 * 72 * S, [&] {
+        if (Choice("effect", {{"None", 0}, {"Rain", 1}, {"Snow", 2}, {"Embers", 3}, {"Fog", 4}, {"Fireflies", 5}},
+                   &set.effect, 72))
+            apply();
+    });
+    ImGui::Separator();
+    Row("Follow the mouse", "Pictures and videos lean gently towards your pointer.", 46 * S, [&] {
+        if (Toggle("follow", set.follow)) {
+            set.follow = !set.follow;
             apply();
         }
     });
@@ -754,13 +892,15 @@ static void Tools(App& a) {
 
 void Misc(App& a) {
     Heading("Misc", "Extras to make your PC feel like yours.");
-    static const char* const tabs[] = {"Wallpaper", "Windows tweaks", "Timers", "Quick tools"};
-    Tabs(tabs, 4, &a.tab);
+    static const char* const tabs[] = {"Wallpaper", "Discord", "Windows tweaks", "Timers", "Quick tools"};
+    Tabs(tabs, 5, &a.tab);
     if (a.tab == 1)
-        Look(a);
+        DiscordTab(a);
     else if (a.tab == 2)
-        Timers(a);
+        Look(a);
     else if (a.tab == 3)
+        Timers(a);
+    else if (a.tab == 4)
         Tools(a);
     else
         Wallpaper(a);

@@ -5,6 +5,7 @@
 #include <sddl.h>
 #include <shellapi.h>
 #include <algorithm>
+#include <cmath>
 #include <memory>
 
 #define KEY L"Software\\Nightsweep\\Wallpaper"
@@ -30,6 +31,8 @@ WallSettings LoadWall() {
     s.smooth = number(L"Smooth", 0, 0, 1) != 0;
     s.from = number(L"From", 0, 0, 2);
     s.motion = number(L"Motion", 1, 0, 1) != 0;
+    s.effect = number(L"Effect", 0, 0, (int)kEffects.size() - 1);
+    s.follow = number(L"Follow", 0, 0, 1) != 0;
     if (s.scene >= (int)kScenes.size() || s.scene < kArt || (s.scene < 0 && s.file.empty())) s.scene = 0;
     return s;
 }
@@ -44,6 +47,8 @@ void SaveWall(const WallSettings& s) {
     SetRegDword(HKEY_CURRENT_USER, KEY, L"Smooth", s.smooth);
     SetRegDword(HKEY_CURRENT_USER, KEY, L"From", s.from);
     SetRegDword(HKEY_CURRENT_USER, KEY, L"Motion", s.motion);
+    SetRegDword(HKEY_CURRENT_USER, KEY, L"Effect", s.effect);
+    SetRegDword(HKEY_CURRENT_USER, KEY, L"Follow", s.follow);
     DelRegValue(HKEY_CURRENT_USER, KEY, L"Problem");
 }
 
@@ -155,6 +160,7 @@ struct Screen {
     ComPtr<ID3D11RenderTargetView> target;
     int w = 0, h = 0;
     bool resting = false;
+    float mx = 0, my = 0;
 };
 
 static std::vector<RECT> Monitors() {
@@ -233,6 +239,7 @@ public:
     void Load() {
         settings = LoadWall();
         painter->light = settings.light / 100.f;
+        painter->follow = settings.follow;
         moved = Now();
         media.reset();
         if (settings.scene >= 0) return;
@@ -352,11 +359,23 @@ public:
             return;
         }
         double t = Now();
+        float ease = float(1 - std::exp(-std::min(t - painted, .1) * 5));  // glides rather than jumps
         moving += std::min(t - painted, .1) * settings.speed / 100.;  // so a change of speed or a pause never jumps
         painted = t;
         bool ready = media && media->Update(t);
+        POINT mouse{};
+        if (settings.follow) GetCursorPos(&mouse);
         for (auto& s : screens) {
             if (s.resting && !even_resting) continue;
+            if (settings.follow) {
+                auto toward = [&](float& at, LONG now, LONG low, LONG high) {
+                    at += (std::clamp(float(now - low) / std::max(high - low, 1L), 0.f, 1.f) * 2 - 1 - at) * ease;
+                };
+                toward(s.mx, mouse.x, s.area.left, s.area.right);
+                toward(s.my, mouse.y, s.area.top, s.area.bottom);
+                painter->mouseX = s.mx;
+                painter->mouseY = s.my;
+            }
             bool ok = !media   ? painter->DrawScene(settings.scene, moving, s.target.Get(), s.w, s.h)
                       : !ready ? false
                       : settings.scene == kArt && settings.motion
@@ -366,6 +385,7 @@ public:
                 const float dark[4] = {.043f, .035f, .063f, 1};
                 ctx->ClearRenderTargetView(s.target.Get(), dark);
             }
+            if (settings.effect) painter->DrawEffect(settings.effect, moving, s.target.Get(), s.w, s.h);
             s.swap->Present(0, 0);
         }
         auto lost = dev->GetDeviceRemovedReason();

@@ -14,6 +14,8 @@ struct WallSettings {
     bool smooth = false;           // 60 pictures a second instead of 30
     int from = 0;                  // what it changes between: kFromScenes, kFromDownloads or kFromGames
     bool motion = true;            // add movement to still pictures
+    int effect = 0;                // one of kEffects, drawn over the wallpaper
+    bool follow = false;           // pictures and videos lean towards the mouse
 };
 
 WallSettings LoadWall();

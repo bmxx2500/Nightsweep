@@ -14,6 +14,12 @@ struct Scene {
 
 extern const std::vector<Scene> kScenes;
 
+struct Effect {
+    const char *name, *code;
+};
+
+extern const std::vector<Effect> kEffects;  // weather and lights. The first is none.
+
 /** Draws the built-in scenes and pictures. Each scene is one small graphics program. */
 class Painter {
 public:
@@ -22,11 +28,15 @@ public:
     bool DrawPicture(ID3D11ShaderResourceView* pic, int pw, int ph, ID3D11RenderTargetView* to, int w, int h);  // fills
     bool DrawArt(ID3D11ShaderResourceView* pic, int pw, int ph, double seconds, ID3D11RenderTargetView* to, int w,
                  int h);
-    float light = 1;  // 0 to 1, for dimming
+    bool DrawEffect(int effect, double seconds, ID3D11RenderTargetView* to, int w, int h);  // over what is there
+    float light = 1;                                                                        // 0 to 1, for dimming
+    bool follow = false;           // pictures lean towards the mouse
+    float mouseX = 0, mouseY = 0;  // -1 to 1 from the middle of the screen
     std::string error;
 
 private:
-    bool Draw(ID3D11PixelShader* ps, float seconds, float px, float py, ID3D11RenderTargetView* to, int w, int h);
+    bool Draw(ID3D11PixelShader* ps, float seconds, float px, float py, ID3D11RenderTargetView* to, int w, int h,
+              ID3D11BlendState* mix = nullptr);
     ComPtr<ID3D11PixelShader> Compile(const std::string& code);
     ComPtr<ID3D11Device> dev;
     ComPtr<ID3D11DeviceContext> ctx;
@@ -35,5 +45,6 @@ private:
     ComPtr<ID3D11SamplerState> smooth;
     ComPtr<ID3D11RasterizerState> flat;
     ComPtr<ID3D11PixelShader> picture, art;
-    std::vector<ComPtr<ID3D11PixelShader>> scenes;
+    std::vector<ComPtr<ID3D11PixelShader>> scenes, effects;
+    ComPtr<ID3D11BlendState> over;
 };

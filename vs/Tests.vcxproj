@@ -73,10 +73,12 @@
     <ClCompile Include="..\src\core\laptop.cpp"></ClCompile>
     <ClCompile Include="..\src\core\misc.cpp"></ClCompile>
     <ClCompile Include="..\src\core\tools.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\discord.cpp"></ClCompile>
     <ClCompile Include="..\src\wallpaper\painter.cpp"></ClCompile>
     <ClCompile Include="..\src\wallpaper\media.cpp"></ClCompile>
     <ClCompile Include="..\src\wallpaper\library.cpp"></ClCompile>
     <ClCompile Include="..\src\wallpaper\online.cpp"></ClCompile>
+    <ClCompile Include="..\src\wallpaper\trailers.cpp"></ClCompile>
     <ClCompile Include="..\src\wallpaper\wallpaper.cpp"></ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -94,10 +96,12 @@
     <ClInclude Include="..\src\core\laptop.h" />
     <ClInclude Include="..\src\core\misc.h" />
     <ClInclude Include="..\src\core\tools.h" />
+    <ClInclude Include="..\src\core\discord.h" />
     <ClInclude Include="..\src\wallpaper\painter.h" />
     <ClInclude Include="..\src\wallpaper\media.h" />
     <ClInclude Include="..\src\wallpaper\library.h" />
     <ClInclude Include="..\src\wallpaper\online.h" />
+    <ClInclude Include="..\src\wallpaper\trailers.h" />
     <ClInclude Include="..\src\wallpaper\wallpaper.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

@@ -21,10 +21,12 @@
     <ClCompile Include="..\src\core\laptop.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\misc.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\tools.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\core\discord.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\wallpaper\painter.cpp"><Filter>Wallpaper</Filter></ClCompile>
     <ClCompile Include="..\src\wallpaper\media.cpp"><Filter>Wallpaper</Filter></ClCompile>
     <ClCompile Include="..\src\wallpaper\library.cpp"><Filter>Wallpaper</Filter></ClCompile>
     <ClCompile Include="..\src\wallpaper\online.cpp"><Filter>Wallpaper</Filter></ClCompile>
+    <ClCompile Include="..\src\wallpaper\trailers.cpp"><Filter>Wallpaper</Filter></ClCompile>
     <ClCompile Include="..\src\wallpaper\wallpaper.cpp"><Filter>Wallpaper</Filter></ClCompile>
     <ClInclude Include="..\src\core\util.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\clean.h"><Filter>Engine</Filter></ClInclude>
@@ -40,10 +42,12 @@
     <ClInclude Include="..\src\core\laptop.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\misc.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\tools.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\core\discord.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\wallpaper\painter.h"><Filter>Wallpaper</Filter></ClInclude>
     <ClInclude Include="..\src\wallpaper\media.h"><Filter>Wallpaper</Filter></ClInclude>
     <ClInclude Include="..\src\wallpaper\library.h"><Filter>Wallpaper</Filter></ClInclude>
     <ClInclude Include="..\src\wallpaper\online.h"><Filter>Wallpaper</Filter></ClInclude>
+    <ClInclude Include="..\src\wallpaper\trailers.h"><Filter>Wallpaper</Filter></ClInclude>
     <ClInclude Include="..\src\wallpaper\wallpaper.h"><Filter>Wallpaper</Filter></ClInclude>
   </ItemGroup>
 </Project>

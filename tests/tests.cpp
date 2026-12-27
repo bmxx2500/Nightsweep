@@ -9,6 +9,8 @@
 #include "library.h"
 #include "online.h"
 #include "tools.h"
+#include "discord.h"
+#include "trailers.h"
 #include "media.h"
 #include "misc.h"
 #include "parts.h"
@@ -96,6 +98,17 @@ static void Pictures(const fs::path& T) {
         OK(name + " has a picture", colours.size() > 200);
         OK(name + " moves", moved > w * h / 50);
     }
+    for (int i = 1; i < (int)kEffects.size(); i++) {
+        p.DrawScene(0, 20, to.Get(), w, h);
+        auto plain = read();
+        std::string name = kEffects[i].name;
+        OK("draws " + name + " " + p.error, p.DrawEffect(i, 20, to.Get(), w, h));
+        auto a = read();
+        p.DrawScene(0, 20, to.Get(), w, h);
+        p.DrawEffect(i, 21, to.Get(), w, h);
+        OK(name + " shows over a wallpaper and moves", a != plain && a != read());
+    }
+    OK("no effect draws nothing", !p.DrawEffect(0, 1, to.Get(), w, h) && !p.DrawEffect(99, 1, to.Get(), w, h));
     p.light = .5f;
     p.DrawScene(0, 20, to.Get(), w, h);
     auto dim = read();
@@ -147,6 +160,70 @@ static void Pictures(const fs::path& T) {
     auto art = GameArt(steam.wstring());
     OK("finds artwork for each game", art.size() == 3 && art[0].name == "Game 11" && art[2].name == "Game 13");
     OK("copes without Steam", GameArt(L"").empty());
+    auto lives = InstalledLive(art);
+    OK("knows each game's number", lives.size() == 3 && lives[0].id == 11 && lives[1].id == 12 && lives[2].id == 13);
+
+    // Steam's trailers, with made-up lists
+    const std::string where = "https://video.akamai.steamstatic.com/store_trailers/5/6/ab12/99/";
+    auto movies = ReadTrailers(
+        "{\"5\":{\"success\":true,\"data\":{\"movies\":[{\"id\":77,\"name\":\"Launch \\u2122 {x}\","
+        "\"thumbnail\":\"https:\\/\\/shared.akamai.steamstatic.com\\/t.jpg\",\"hls_h264\":\"" +
+        where +
+        "hls_264_master.m3u8?t=1\"},{\"id\":78,\"name\":\"Bad\",\"hls_h264\":"
+        "\"https://example.com/store_trailers/5/hls_264_master.m3u8\"}]}}}");
+    OK("reads the trailers", movies.size() == 1 && movies[0].id == 77 && movies[0].name == "Launch {x}" &&
+                                 movies[0].folder == where && movies[0].thumb.starts_with("https://shared."));
+    OK("copes with no trailers", ReadTrailers("{\"5\":{\"success\":false}}").empty() && ReadTrailers("").empty());
+    OK("only trusts Steam's trailer addresses",
+       SafeTrailer(where) && !SafeTrailer("https://video.evil.com/.steamstatic.com/store_trailers/1/") &&
+           !SafeTrailer("https://video.akamai.steamstatic.com/store_trailers/../x/") &&
+           !SafeTrailer("http://video.akamai.steamstatic.com/store_trailers/1/"));
+    auto hits = ReadSearch(
+        "{\"total\":2,\"items\":[{\"type\":\"app\",\"name\":\"Halo: One\",\"id\":41,\"price\":{\"id\":1}},"
+        "{\"type\":\"app\",\"name\":\"Halo 2\",\"id\":42}]}");
+    OK("reads a search", hits.size() == 2 && hits[0].id == 41 && hits[1].name == "Halo 2");
+    OK("picks the best video up to 1080p",
+       BestVideo(
+           "#EXTM3U\r\n#EXT-X-STREAM-INF:RESOLUTION=3840x2160\r\nbig.m3u8\n#EXT-X-STREAM-INF:RESOLUTION=1920x1080\n"
+           "good.m3u8\n#EXT-X-STREAM-INF:RESOLUTION=1280x720\nsmall.m3u8\n") == "good.m3u8" &&
+           BestVideo("#EXT-X-STREAM-INF:RESOLUTION=1920x1080\nhttps://example.com/x.m3u8").empty());
+    std::string pieces = "#EXTM3U\n#EXT-X-MAP:URI=\"v/init.m4s\"\n";
+    for (int i = 0; i < 40; i++) pieces += "#EXTINF:3,\nv/" + std::to_string(i) + ".m4s\n";
+    auto middle = ReadPieces(pieces, Part::Middle), begin = ReadPieces(pieces, Part::Start);
+    auto end = ReadPieces(pieces, Part::End), whole = ReadPieces(pieces, Part::All);
+    OK("cuts thirty seconds from the middle",
+       middle.first == "v/init.m4s" && middle.rest.size() == 10 && middle.rest[0] == "v/15.m4s");
+    OK("cuts the start, the end or all of it", begin.rest.size() == 10 && begin.rest[0] == "v/2.m4s" &&
+                                                   end.rest.size() == 10 && end.rest[0] == "v/28.m4s" &&
+                                                   whole.rest.size() == 40);
+    OK("a short trailer is used whole",
+       ReadPieces("#EXT-X-MAP:URI=\"i\"\n#EXTINF:3\na\n#EXTINF:3\nb", Part::End).rest.size() == 2);
+    OK("won't leave the trailer's folder",
+       ReadPieces("#EXT-X-MAP:URI=\"i\"\n#EXTINF:3\n../a", Part::All).rest.empty() &&
+           ReadPieces("#EXT-X-MAP:URI=\"//x.com/i\"\n#EXTINF:3\na", Part::All).rest.empty());
+    auto box = [](std::string name, std::string in) {
+        std::string n(4, 0);
+        n[2] = char((in.size() + 8) >> 8), n[3] = char(in.size() + 8);
+        return n + name + in;
+    };
+    auto piece = [&](char at) {
+        return box("sidx", "old") +
+               box("moof", box("traf", box("tfdt", std::string("\1\0\0\0\0\0\0\0\0\0\1", 11) + at))) +
+               box("mdat", "video");
+    };
+    auto moov = box("ftyp", "x") + box("moov", "y"), joined = JoinPieces(moov, {piece(5), piece(9)});
+    auto starts = [&](size_t from) { return joined.substr(joined.find("tfdt", from) + 4, 12); };
+    OK("joins a clip that starts at zero",
+       joined.starts_with(moov) && joined.find("sidx") == joined.npos &&
+           starts(0) == std::string("\1\0\0\0\0\0\0\0\0\0\0\0", 12) &&
+           starts(joined.find("tfdt") + 1) == std::string("\1\0\0\0\0\0\0\0\0\0\0\4", 12));
+    OK("refuses a broken clip", JoinPieces(moov, {piece(5).substr(0, 30)}).empty() &&
+                                    JoinPieces("junk", {piece(5)}).empty() && JoinPieces(moov, {"<html>"}).empty() &&
+                                    JoinPieces(moov, {}).empty());
+    OK("names clips after the game",
+       fs::path(LiveWalls::File("Halo", movies.at(0), Part::Middle)).filename() ==
+               L"Halo - Launch {x} (1000004d).mp4" &&
+           NiceName(LiveWalls::File("Halo", movies.at(0), Part::End)) == "Halo - Launch {x}");
 
     // The online list, with dummy entries: a pair with and without a logo, an advert, an event and two bad addresses
     auto entry = [](std::string title, std::string cat, char id, std::string end = ".jpg") {
@@ -231,6 +308,67 @@ static void Pictures(const fs::path& T) {
     NextWall(turn, three);
     OK("downloads go round", NextWall(turn, three) && turn.file == three[0]);
     OK("stays put with nothing to change to", !NextWall(turn, {}) && !NextWall(turn, {three[0]}));
+
+    // Discord, with a pretend Discord app
+    DiscordStatus ds;
+    OK("asks for an application ID",
+       !DiscordTrouble(ds).empty() && !ValidApp("123") && !ValidApp("12345678901234567x"));
+    ds.app = "123456789012345678";
+    ds.details = "In \"{game}\"\\";
+    ds.state = "{cpu} and {ram}";
+    ds.image = "https://example.com/a.png";
+    ds.label1 = "Watch";
+    ds.url1 = "https://example.com/live";
+    OK("accepts a good status " + DiscordTrouble(ds), DiscordTrouble(ds).empty());
+    auto bad1 = ds, bad2 = ds, bad3 = ds;
+    bad1.url1 = "javascript:alert(1)";
+    bad2.url1.clear();
+    bad3.image = "http://example.com/a.png";
+    OK("explains what's wrong",
+       !DiscordTrouble(bad1).empty() && !DiscordTrouble(bad2).empty() && !DiscordTrouble(bad3).empty());
+    auto json = ActivityJson(ds, {"Halo", 12, 34}, 7, 1000, 500);
+    OK("writes the status",
+       json ==
+           "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":7,\"activity\":{\"type\":0,\"details\":\"In \\\"Halo\\\"\\\\\","
+           "\"state\":\"12% and 34%\",\"timestamps\":{\"start\":1000},\"assets\":{\"large_image\":"
+           "\"https://example.com/a.png\"},\"buttons\":[{\"label\":\"Watch\",\"url\":\"https://example.com/live\"}]}},"
+           "\"nonce\":\"nightsweep\"}");
+    OK("fills in no game", FillIn("Now: {game}", {}) == "Now: between games");
+    const std::wstring channel = L"\\\\.\\pipe\\nightsweep-test-" + std::to_wstring(GetCurrentProcessId()) + L"-";
+    HANDLE server =
+        CreateNamedPipeW((channel + L"3").c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE, 1, 4096, 4096, 0, nullptr);
+    std::string heard;
+    std::thread discord([&] {
+        ConnectNamedPipe(server, nullptr);
+        for (auto* answer : {"{\"cmd\":\"DISPATCH\",\"evt\":\"READY\"}", "{\"cmd\":\"SET_ACTIVITY\",\"evt\":null}"}) {
+            uint32_t top[2]{};
+            DWORD n = 0;
+            std::string in(4096, 0);
+            ReadFile(server, top, 8, &n, nullptr);
+            ReadFile(server, in.data(), std::min(top[1], 4096u), &n, nullptr);
+            heard += std::to_string(top[0]) + in.substr(0, n) + "\n";
+            uint32_t back[2]{1, (uint32_t)strlen(answer)};
+            WriteFile(server, back, 8, &n, nullptr);
+            WriteFile(server, answer, back[1], &n, nullptr);
+        }
+        FlushFileBuffers(server);
+        DisconnectNamedPipe(server);
+    });
+    {
+        DiscordPipe pipe;
+        std::string answer;
+        OK("finds Discord on any of its channels", pipe.Open(channel));
+        auto why2 = DiscordHello(pipe, ds.app);
+        OK("says hello to Discord " + why2, why2.empty());
+        OK("sends the status",
+           pipe.Send(1, json) && pipe.Read(&answer, 3000) == 1 && answer.find("SET_ACTIVITY") != answer.npos);
+        if (!why2.empty()) pipe.Close();  // or the pretend Discord would wait for ever
+        discord.join();
+        OK("notices when Discord closes", pipe.Read(&answer, 1000) == -2);
+        OK("sends exactly what Discord expects",
+           heard == "0{\"v\":1,\"client_id\":\"123456789012345678\"}\n1" + json + "\n");
+    }
+    CloseHandle(server);
 
     // Connection test, with made-up results
     auto results = PingTargets();
