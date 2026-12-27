@@ -262,6 +262,34 @@ std::wstring PickFolder(HWND owner) {
     return out;
 }
 
+std::vector<std::wstring> PickFiles(HWND owner) {
+    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    IFileOpenDialog* d = nullptr;
+    std::vector<std::wstring> out;
+    if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&d)))) {
+        d->SetOptions(FOS_ALLOWMULTISELECT | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_NODEREFERENCELINKS);
+        d->SetTitle(L"Choose files to delete");
+        d->SetOkButtonLabel(L"Choose");
+        IShellItemArray* items = nullptr;
+        if (d->Show(owner) == S_OK && SUCCEEDED(d->GetResults(&items))) {
+            DWORD n = 0;
+            items->GetCount(&n);
+            for (DWORD i = 0; i < n; i++) {
+                IShellItem* item = nullptr;
+                PWSTR p = nullptr;
+                if (FAILED(items->GetItemAt(i, &item))) continue;
+                if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &p))) out.push_back(p);
+                CoTaskMemFree(p);
+                item->Release();
+            }
+            items->Release();
+        }
+        d->Release();
+    }
+    if (SUCCEEDED(co)) CoUninitialize();
+    return out;
+}
+
 std::vector<BigFile> OldFiles(const std::wstring& dir, std::stop_token st, int days) {
     std::vector<BigFile> o;
     WalkOptions w;

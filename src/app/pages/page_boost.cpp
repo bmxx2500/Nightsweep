@@ -40,7 +40,7 @@ void Boost(App& a) {
               !ok);
     }
     ImGui::EndDisabled();
-    AdminNote(a, "Hibernation and drive tuning need administrator access.");
+    AdminNote(a, "Hibernation and some Windows tools need administrator access.");
     BeginCard("tweaks");
     bool first = true;
     for (auto& t : a.tweaks) {
@@ -96,10 +96,38 @@ void Boost(App& a) {
     };
     tool("Tune the Windows drive", "Uses Windows' own tool: trims SSDs and defragments hard drives.", "Tune", true,
          [&a] {
-             a.Start("Tuning the drive", [&a](std::stop_token) {
-                 bool ok = RunHidden(L"defrag.exe", Env(L"SystemDrive") + L" /O");
+             a.Start("Tuning the drive", [&a](std::stop_token st) {
+                 bool ok = RunHidden(L"defrag.exe", Env(L"SystemDrive") + L" /O", st);
                  std::lock_guard l(a.m);
                  a.Say(ok ? "Your Windows drive is tuned." : "Windows couldn't tune the drive.", !ok);
+             });
+         });
+    ImGui::Separator();
+    tool("Create a restore point", "Lets you take Windows' settings back to today if something goes wrong.", "Create",
+         true, [&a] {
+             a.Start("Creating a restore point", [&a](std::stop_token st) {
+                 bool ok = RunHidden(L"WindowsPowerShell\\v1.0\\powershell.exe",
+                                     L"-NoProfile -Command \"try { Checkpoint-Computer -Description Nightsweep "
+                                     L"-RestorePointType MODIFY_SETTINGS -ErrorAction Stop -WarningAction Stop } catch "
+                                     L"{ exit 1 }\"",
+                                     st);
+                 std::lock_guard l(a.m);
+                 if (ok) a.Log({0, "Created", "Restore point"});
+                 a.Say(ok ? "Restore point created."
+                          : "Windows couldn't create one. It allows one a day, and System Protection must be on.",
+                       !ok);
+             });
+         });
+    ImGui::Separator();
+    tool("Check Windows files", "Finds and repairs damaged Windows files. Can take 15 minutes or more.", "Check", true,
+         [&a] {
+             a.Start("Checking Windows files", [&a](std::stop_token st) {
+                 bool ok = RunHidden(L"sfc.exe", L"/scannow", st);
+                 std::lock_guard l(a.m);
+                 a.Log({0, ok ? "Checked" : "Couldn't finish checking", "Windows files"});
+                 a.Say(ok ? "Windows finished checking its files."
+                          : "The check stopped or found something it couldn't repair. Restart your PC and try again.",
+                       !ok);
              });
          });
     ImGui::Separator();

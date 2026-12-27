@@ -3,6 +3,7 @@
 #include "clean.h"
 #include "games.h"
 #include "history.h"
+#include "important.h"
 #include "startup.h"
 #include "storage.h"
 #include "sysinfo.h"
@@ -144,6 +145,44 @@ int wmain(int argc, wchar_t** argv) {
     OK("won't remove a folder with a file or link in it",
        !RemoveEmpty((E / "mix").wstring()) && !RemoveEmpty((E / "linked").wstring()) &&
            fs::exists(E / "mix/file.txt") && fs::exists(keep / "photo.jpg"));
+    // Important files: each one must be spotted, with a reason that fits
+    auto why = [&](const std::wstring& x) { return WhyImportant(x).value_or(""); };
+    auto PF = Env(L"ProgramFiles");
+
+    struct Case {
+        std::wstring path;
+        const char* says;
+    };
+
+    for (auto& c : std::vector<Case>{{Win + L"\\System32\\kernel32.dll", "part of Windows"},
+                                     {Win + L"\\System32\\config\\SYSTEM", "won't start"},
+                                     {Win + L"\\System32\\drivers\\disk.sys", "driver"},
+                                     {Win + L"\\WinSxS\\x.dll", "updates"},
+                                     {Lower(Win) + L"\\EXPLORER.EXE", "part of Windows"},
+                                     {L"C:\\pagefile.sys", "extra memory"},
+                                     {L"C:\\bootmgr", "start Windows"},
+                                     {U + L"\\NTUSER.DAT", "sign in"},
+                                     {PF + L"\\Cool App\\data.bin", "Cool App"},
+                                     {L + L"\\Programs\\Tool\\x.bin", "Tool"},
+                                     {L + L"\\Something\\y.bin", "settings"},
+                                     {U + L"\\Documents\\Passwords.KDBX", "password"},
+                                     {U + L"\\.ssh\\id_ed25519", "security key"},
+                                     {U + L"\\Documents\\mail.pst", "emails"},
+                                     {U + L"\\Documents\\old.vhdx", "virtual PC"},
+                                     {U + L"\\Saved Games\\a\\slot1.sav", "progress"},
+                                     {U + L"\\Documents\\site\\.git\\objects\\pack\\p.pack", "history"},
+                                     {U + L"\\Documents\\shop.sqlite", "database"}})
+        OK("explains why it matters: " + U8(c.path), why(c.path).find(c.says) != std::string::npos);
+    for (auto x : {U + L"\\Videos\\holiday.mp4", U + L"\\Downloads\\setup.exe", U + L"\\Documents\\notes.txt",
+                   U + L"\\Downloads\\windows wallpaper.zip", U + L"\\Desktop\\Game.lnk"})
+        OK("no warning for " + U8(x), why(x).empty());
+    if (T.wstring().find(L"AppData") == std::wstring::npos) {  // where the dummy folder isn't already app data
+        Put(T / "prog" / "run.exe", "x");
+        OK("a lone program is fine", why((T / "prog" / "run.exe").wstring()).empty());
+        Put(T / "prog" / "lib.dll", "x");
+        OK("a program with its parts is not", !why((T / "prog" / "run.exe").wstring()).empty());
+    }
+
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     auto link = [&](const char* n, const std::wstring& to) {
         IShellLinkW* l;

@@ -27,6 +27,7 @@
     <ClCompile Include="..\src\core\tweaks.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\sysinfo.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\history.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\core\important.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui.cpp"><Filter>ImGui</Filter></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui_draw.cpp"><Filter>ImGui</Filter></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui_tables.cpp"><Filter>ImGui</Filter></ClCompile>
@@ -44,6 +45,7 @@
     <ClInclude Include="..\src\core\tweaks.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\sysinfo.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\history.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\core\important.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\third_party\imgui\imgui.h"><Filter>ImGui</Filter></ClInclude>
     <ClInclude Include="..\third_party\imgui\imconfig.h"><Filter>ImGui</Filter></ClInclude>
     <ClInclude Include="..\third_party\imgui\imgui_internal.h"><Filter>ImGui</Filter></ClInclude>

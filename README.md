@@ -12,13 +12,13 @@ A purple and black PC optimiser for Windows. It finds junk, big files and games 
 
 | Page | What it's for |
 |---|---|
-| **Overview** | Free space, processor and memory use, and what the scan found |
+| **Overview** | Free space, processor and memory use, what the scan found and what's worth doing |
 | **System info** | Your Windows version, processor, graphics, memory, drives and screens |
 | **Clean-up** | Temporary files, crash reports, logs, and browser, app and game caches |
 | **Storage** | Big files, copies, folder sizes, old downloads, empty folders and broken shortcuts |
 | **Games and apps** | Steam, Epic and GOG games by size, and when you last played your Steam games |
 | **Startup** | Choose which apps open with Windows |
-| **Boost** | Game Mode, power plan, animations and other settings you can switch back |
+| **Boost** | Game Mode, power plan and other settings you can switch back, plus restore points and Windows repair |
 | **Logs** | Everything it has cleared, moved or changed |
 
 | Boost | Logs (example data) |
@@ -28,11 +28,14 @@ A purple and black PC optimiser for Windows. It finds junk, big files and games 
 ## How it keeps your files safe
 
 - Nothing is deleted until you tick it and confirm.
+- If a file is important, it tells you why and asks again before deleting or moving it.
 - Clean-up can only touch a fixed list of cache folders, and never follows links out of them. What it clears is gone for good.
 - Your own files go to the Recycle Bin instead.
 - Temporary files from the last day are always kept.
 - It won't turn off Windows Security.
 - Nothing is sent anywhere. The log stays on your PC, in `%LOCALAPPDATA%\Nightsweep`.
+
+![The warning shown for an important file: its name, why it matters, and buttons to keep or delete it](docs/images/warning.png)
 
 ## Build it yourself
 
@@ -64,11 +67,11 @@ docs/             Pictures and release notes
 third_party/      Dear ImGui 1.93.1, which draws the interface (MIT licence)
 ```
 
-To change what Clean-up can clear, start with the `kSpots` table in [`src/core/clean.cpp`](src/core/clean.cpp).
+To change what Clean-up can clear, start with the `kSpots` table in [`src/core/clean.cpp`](src/core/clean.cpp). The reasons a file counts as important are in [`src/core/important.cpp`](src/core/important.cpp).
 
 ## Publish a new version
 
-Update `docs/release-notes.md` and the version in `res/app.rc`, then push a tag such as `v1.0.1`. GitHub builds the app, runs the tests and publishes the release.
+Update `docs/release-notes.md` and the version in `res/app.rc`, `CMakeLists.txt` and `src/core/util.h`, then push a tag such as `v1.0.2`. GitHub builds the app, runs the tests and publishes the release.
 
 ## Licence
 

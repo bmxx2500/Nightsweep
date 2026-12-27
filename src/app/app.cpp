@@ -200,11 +200,13 @@ void App::Draw() {
     ImGui::SetCursorPosY(ImGui::GetWindowHeight() - (busy ? 86 : 48) * S);
     if (busy) {
         Text(jobName.c_str(), kText, bold, 15);
-        Text(jobName == "Cleaning" ? (Bytes(freed) + " cleared").c_str() : (Count(prog.files) + " files").c_str(),
+        Text(jobName == "Cleaning" ? (Bytes(freed) + " cleared").c_str()
+             : prog.files          ? (Count(prog.files) + " files").c_str()
+                                   : "Working…",
              kMuted, nullptr, 14);
         animating = true;
     } else
-        Text(admin ? "Running as administrator" : "Running as a normal user", kMuted, nullptr, 14);
+        Text((std::string("Version ") + kVersion + (admin ? ", administrator" : "")).c_str(), kMuted, nullptr, 14);
     ImGui::EndChild();
     ImGui::SameLine(0, 0);
 
@@ -277,15 +279,38 @@ void App::Draw() {
             Text(ask->title.c_str(), kText, head, 24);
             ImGui::PopTextWrapPos();
             Wrapped(ask->text.c_str());
+            if (!ask->why.empty()) {
+                ImGui::PushStyleColor(ImGuiCol_ChildBg, Hex(0x2A2114));
+                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16 * S, 14 * S));
+                ImGui::BeginChild("why", {0, 0}, ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
+                ImGui::PopStyleVar();
+                ImGui::PopStyleColor();
+                Text("Why it's important", kAmber, bold);
+                Wrapped(ask->why.c_str(), kText);
+                ImGui::EndChild();
+            }
             ImGui::Dummy({0, 4 * S});
-            bool yes = ask->danger ? Danger(ask->button.c_str()) : Button(ask->button.c_str());
-            ImGui::SameLine();
-            bool no = Button("Cancel", false) || ImGui::IsKeyPressed(ImGuiKey_Escape);
-            if (yes || no) {
-                auto f = ask->yes;
+            bool yes = false, no = false, other = false;
+            auto go = [&] { yes = ask->danger ? Danger(ask->button.c_str()) : Button(ask->button.c_str()); };
+            if (ask->keep.empty()) {
+                go();
+                ImGui::SameLine();
+                no = Button("Cancel", false);
+            } else {
+                no = Button(ask->keep.c_str());
+                ImGui::SameLine();
+                go();
+                if (!ask->others.empty()) {
+                    ImGui::SameLine();
+                    other = Button(ask->others.c_str(), false);
+                }
+            }
+            no |= ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+            if (yes || no || other) {
+                auto f = no ? ask->no : yes ? ask->yes : ask->other;
                 ask.reset();
                 ImGui::CloseCurrentPopup();
-                if (yes) f();
+                if (f) f();  // may ask the next question
             }
         } else
             ImGui::CloseCurrentPopup();

@@ -16,4 +16,5 @@ struct Busy {
 std::vector<InfoCard> SystemInfo();  // no user name, PC name or serial numbers, so it is safe to share
 std::string InfoText(const std::vector<InfoCard>& c);
 std::string Uptime();
+bool RestartNeeded();                       // Windows Update is waiting for a restart
 std::vector<Busy> TopMemory(size_t n = 6);  // apps using the most memory, grouped by name

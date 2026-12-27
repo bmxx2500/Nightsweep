@@ -78,6 +78,7 @@
     <ClCompile Include="..\src\core\tweaks.cpp"></ClCompile>
     <ClCompile Include="..\src\core\sysinfo.cpp"></ClCompile>
     <ClCompile Include="..\src\core\history.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\important.cpp"></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui.cpp"><WarningLevel>Level3</WarningLevel></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui_draw.cpp"><WarningLevel>Level3</WarningLevel></ClCompile>
     <ClCompile Include="..\third_party\imgui\imgui_tables.cpp"><WarningLevel>Level3</WarningLevel></ClCompile>
@@ -97,6 +98,7 @@
     <ClInclude Include="..\src\core\tweaks.h" />
     <ClInclude Include="..\src\core\sysinfo.h" />
     <ClInclude Include="..\src\core\history.h" />
+    <ClInclude Include="..\src\core\important.h" />
     <ClInclude Include="..\third_party\imgui\imgui.h" />
     <ClInclude Include="..\third_party\imgui\imconfig.h" />
     <ClInclude Include="..\third_party\imgui\imgui_internal.h" />

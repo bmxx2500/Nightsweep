@@ -2,6 +2,7 @@
 #include "clean.h"
 #include "games.h"
 #include "history.h"
+#include "important.h"
 #include "startup.h"
 #include "storage.h"
 #include "sysinfo.h"
@@ -13,6 +14,11 @@ struct Confirm {
     std::string title, text, button;
     bool danger = false;
     std::function<void()> yes;
+    std::function<void()> no;  // Cancel, or keeping the file
+    std::string keep;          // set for a warning: the safe button comes first, with this label
+    std::string why;           // the reason, shown in its own box
+    std::string others;        // a third button
+    std::function<void()> other;
 };
 
 struct App {

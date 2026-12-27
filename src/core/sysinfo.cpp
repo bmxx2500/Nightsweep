@@ -26,6 +26,16 @@ std::string Uptime() {
     return d ? p(d, "day") + ", " + p(h % 24, "hour") : h ? p(h, "hour") + ", " + p(m % 60, "minute") : p(m, "minute");
 }
 
+bool RestartNeeded() {
+    HKEY h;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
+                      L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\RebootRequired", 0,
+                      KEY_READ | KEY_WOW64_64KEY, &h))
+        return false;
+    RegCloseKey(h);
+    return true;
+}
+
 static void Processor(InfoCard& c) {
     c.rows.push_back({"Model", Reg(L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", L"ProcessorNameString")});
     DWORD n = 0;

@@ -1,4 +1,4 @@
-#include "app.h"
+#include "pages.h"
 #include "widgets.h"
 #include <d3d11.h>
 #include <dwmapi.h>
@@ -198,6 +198,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         if (a == L"--width")
             SetWindowPos(h, nullptr, 0, 0, _wtoi(argv[i + 1]), int(640 * ui::S),
                          SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        if (a == L"--delete") {
+            std::vector<std::wstring> v;
+            std::wstring all = argv[i + 1];
+            for (size_t at = 0, e; at < all.size(); at = e + 1) {
+                e = std::min(all.find(L'|', at), all.size());
+                v.push_back(all.substr(at, e - at));
+            }
+            AskDelete(app, v);
+        }
         if (a == L"--log") app.history = History(argv[i + 1]);
         if (a == L"--tab") app.tab = _wtoi(argv[i + 1]);
         if (a == L"--scan" && argv[i + 1][0] == L'1') app.ScanAll();

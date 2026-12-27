@@ -8,6 +8,44 @@
 
 using namespace ui;
 
+struct Tip {
+    const char* glyph;
+    std::string text, button;
+    std::function<void()> go;
+};
+
+// Things worth doing now, most useful first
+static std::vector<Tip> Tips(App& a) {
+    std::vector<Tip> t;
+    static double next = 0;
+    static bool restart = false;
+    if (ImGui::GetTime() >= next) {
+        next = ImGui::GetTime() + 60;
+        restart = RestartNeeded();
+    }
+    for (auto& d : a.drives)
+        if (d.total && d.free < d.total / 10)
+            t.push_back({iDisk, U8(d.root.substr(0, 2)) + " is nearly full. " + Bytes(d.free) + " is left.",
+                         "Find space", [&a] { a.page = 2, a.tab = 0; }});
+    if (restart)
+        t.push_back({iPower, "Windows needs a restart to finish updating.", "Open Windows Update",
+                     [] { Open(L"ms-settings:windowsupdate"); }});
+    else if (auto days = GetTickCount64() / 86'400'000; days >= 5)
+        t.push_back(
+            {iPower, "Your PC has been on for " + Plural(days, "day") + ". A restart can speed it up.", "", {}});
+    for (auto& g : a.junk)
+        if (g.bin && g.size > (1ull << 30))
+            t.push_back({iClean, "Your Recycle Bin is holding " + Bytes(g.size) + ".", "Look inside",
+                         [] { Open(L"shell:RecycleBinFolder"); }});
+    int on = 0;
+    for (auto& s : a.startup) on += s.on;
+    if (on > 6)
+        t.push_back({iPower, Count(on) + " apps open with Windows, which slows down starting up.", "Choose apps",
+                     [&a] { a.page = 4; }});
+    if (t.size() > 3) t.resize(3);
+    return t;
+}
+
 void Home(App& a) {
     uint64_t junk = JunkSize(a, false), idle = 0;
     int unused = 0, on = 0;
@@ -56,6 +94,24 @@ void Home(App& a) {
     }
     ImGui::EndGroup();
     EndCard();
+
+    if (auto tips = Tips(a); !tips.empty()) {
+        BeginCard("tips");
+        Text("Worth doing", kText, bold, 18);
+        for (auto& t : tips) {
+            ImGui::PushID(t.text.c_str());
+            Icon(t.glyph, kAmber, 16);
+            ImGui::SameLine();
+            Text(t.text.c_str());
+            if (!t.button.empty()) {
+                ImGui::SameLine();
+                Right(ImGui::CalcTextSize(t.button.c_str()).x);
+                if (Link(t.button.c_str())) t.go();
+            }
+            ImGui::PopID();
+        }
+        EndCard();
+    }
 
     float gap = ImGui::GetStyle().ItemSpacing.x, w = (ImGui::GetContentRegionAvail().x - gap) / 2, h = 148 * S;
     char b[64];

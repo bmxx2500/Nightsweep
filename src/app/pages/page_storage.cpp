@@ -45,28 +45,39 @@ static std::vector<std::wstring> Paths(const Picked& v) {
     return o;
 }
 
-static void AskRecycle(App& a, Picked v, uint64_t size) {
+static void RecycleNow(App& a, Picked v, size_t important) {
+    a.Start("Moving files", [&a, v, important](std::stop_token) {
+        auto gone = Recycle(Paths(v), a.wnd);
+        std::lock_guard l(a.m);
+        if (!gone.empty())
+            a.Log({0, "Moved to Recycle Bin", Plural(gone.size(), "file"), SizeOf(v, gone), gone.size(),
+                   v.size() - gone.size(), important ? "after a warning about important files" : "", Names(gone)});
+        bool none = gone.empty(), some = gone.size() < v.size();
+        auto n = gone.size();
+        Drop(a, std::move(gone));
+        a.Say(none ? "Nothing was moved. The files may be in use or protected by Windows."
+                   : "Moved " + Plural(n, "file") + " to the Recycle Bin." +
+                         (some ? " The rest were in use or protected." : ""),
+              none);
+    });
+}
+
+static void AskRecycle(App& a, const Picked& v, size_t important) {
     std::string t;
-    for (size_t i = 0; i < v.size() && i < 6; i++) t += "•  " + U8(PathFindFileNameW(v[i].first.c_str())) + "\n";
+    uint64_t size = 0;
+    size_t cloud = 0;
+    for (size_t i = 0; i < v.size(); i++) {
+        if (i < 6) t += "•  " + U8(PathFindFileNameW(v[i].first.c_str())) + "\n";
+        size += v[i].second;
+        cloud += InOneDrive(v[i].first);
+    }
     if (v.size() > 6) t += "and " + Count(v.size() - 6) + " more\n";
-    a.ask = Confirm{"Move " + Plural(v.size(), "file") + " to the Recycle Bin?",
-                    t + "\nYou can restore them from there. The " + Bytes(size) + " is freed once you empty the bin.",
-                    "Move to Recycle Bin", false, [&a, v] {
-                        a.Start("Moving files", [&a, v](std::stop_token) {
-                            auto gone = Recycle(Paths(v), a.wnd);
-                            std::lock_guard l(a.m);
-                            if (!gone.empty())
-                                a.Log({0, "Moved to Recycle Bin", Plural(gone.size(), "file"), SizeOf(v, gone),
-                                       gone.size(), v.size() - gone.size(), "", Names(gone)});
-                            bool none = gone.empty(), some = gone.size() < v.size();
-                            auto n = gone.size();
-                            Drop(a, std::move(gone));
-                            a.Say(none ? "Nothing was moved."
-                                       : "Moved " + Plural(n, "file") + " to the Recycle Bin." +
-                                             (some ? " The rest were in use or protected." : ""),
-                                  none);
-                        });
-                    }};
+    t += "\nYou can restore them from there. The " + Bytes(size) + " is freed once you empty the bin.";
+    if (cloud)
+        t += "\n\n" + Plural(cloud, "file") + (cloud == 1 ? " is" : " are") + " in OneDrive, so deleting removes " +
+             (cloud == 1 ? "it" : "them") + " from your other devices too.";
+    a.ask = Confirm{"Move " + Plural(v.size(), "file") + " to the Recycle Bin?", t, "Move to Recycle Bin", false,
+                    [&a, v, important] { RecycleNow(a, v, important); }};
 }
 
 static void MoveTo(App& a, Picked v) {
@@ -85,6 +96,68 @@ static void MoveTo(App& a, Picked v) {
     });
 }
 
+// Every delete and move starts here. Each important file gets its own question, and keeping it is the easy answer.
+struct Risky {
+    std::wstring path;
+    uint64_t size;
+    std::string why;
+};
+
+static void AskEach(App& a, Picked ok, std::vector<Risky> check, size_t at, size_t agreed, bool move) {
+    if (at == check.size()) {
+        if (ok.empty())
+            a.Say("Nothing was " + std::string(move ? "moved" : "deleted") + ". Your important files are safe.");
+        else if (move)
+            MoveTo(a, ok);
+        else
+            AskRecycle(a, ok, agreed);
+        return;
+    }
+    auto& f = check[at];
+    std::string verb = move ? "move" : "delete", name = U8(PathFindFileNameW(f.path.c_str()));
+    Confirm c;
+    c.title = "Hey, this is important";
+    c.text = (check.size() > 1 ? "File " + std::to_string(at + 1) + " of " + std::to_string(check.size()) + ": " : "") +
+             name + "\n" + U8(f.path.substr(0, f.path.rfind(L'\\'))) + "\n\nAre you sure you want to " + verb + " " +
+             name + "?";
+    c.why = f.why;
+    c.danger = true;
+    c.keep = "Keep it";
+    c.button = move ? "Move it" : "Delete it";
+    c.no = [=, &a] { AskEach(a, ok, check, at + 1, agreed, move); };
+    c.yes = [=, &a] {
+        auto more = ok;
+        more.push_back({check[at].path, check[at].size});
+        AskEach(a, more, check, at + 1, agreed + 1, move);
+    };
+    if (check.size() - at > 1) {
+        c.others = "Keep all important files";
+        c.other = [=, &a] { AskEach(a, ok, check, check.size(), agreed, move); };
+    }
+    a.ask = c;
+}
+
+static void Begin(App& a, const Picked& v, bool move) {
+    Picked ok;
+    std::vector<Risky> check;
+    for (auto& [p, size] : v)
+        if (auto why = WhyImportant(p))
+            check.push_back({p, size, *why});
+        else
+            ok.push_back({p, size});
+    AskEach(a, ok, check, 0, 0, move);
+}
+
+void AskDelete(App& a, const std::vector<std::wstring>& files) {
+    Picked v;
+    for (auto& f : files) {
+        WIN32_FILE_ATTRIBUTE_DATA d{};
+        GetFileAttributesExW(f.c_str(), GetFileExInfoStandard, &d);
+        v.push_back({f, (uint64_t(d.nFileSizeHigh) << 32) | d.nFileSizeLow});
+    }
+    if (!v.empty()) Begin(a, v, false);
+}
+
 static void Footer(App& a, const Picked& pick, bool move) {
     uint64_t size = 0;
     for (auto& p : pick) size += p.second;
@@ -93,10 +166,10 @@ static void Footer(App& a, const Picked& pick, bool move) {
                              : "Move " + Plural(pick.size(), "file") + " (" + Bytes(size) + ") to Recycle Bin")
                    .append("###move")
                    .c_str()))
-        AskRecycle(a, pick, size);
+        Begin(a, pick, false);
     if (move) {
         ImGui::SameLine();
-        if (Button("Move to another folder…", false)) MoveTo(a, pick);
+        if (Button("Move to another folder…", false)) Begin(a, pick, true);
     }
     ImGui::EndDisabled();
 }
@@ -111,7 +184,19 @@ static void FileRow(App& a, BigFile& f, bool lock) {
     ImGui::TableNextColumn();
     float w = ImGui::GetContentRegionAvail().x;
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
-    Text(Fit(U8(PathFindFileNameW(f.path.c_str())), w).c_str());
+    auto why = WhyImportant(f.path, false);
+    Text(Fit(U8(PathFindFileNameW(f.path.c_str())), w - (why ? 90 * S : 0)).c_str());
+    if (why) {
+        ImGui::SameLine(0, 10 * S);
+        Text("Important", kAmber, nullptr, 14);
+        if (ImGui::IsItemHovered()) {
+            ImGui::BeginTooltip();
+            ImGui::PushTextWrapPos(320 * S);
+            ImGui::TextUnformatted(why->c_str());
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
+        }
+    }
     auto dir = U8(f.path.substr(0, f.path.rfind(L'\\')));
     ImGui::PushFont(nullptr, 14);
     auto dt = Fit(dir, w);
@@ -390,7 +475,20 @@ static void Folders(App& a) {
 }
 
 void Storage(App& a) {
+    float top = ImGui::GetCursorPosY();
     Heading("Storage", nullptr);
+    float below = ImGui::GetCursorPosY();
+    ImGui::SetCursorPosY(top);
+    Right(170 * S);
+    ImGui::BeginDisabled(a.busy);
+    if (Button("Delete a file…", false, 170 * S))
+        a.Start("Choosing files", [&a](std::stop_token) {
+            auto v = PickFiles(a.wnd);
+            std::lock_guard l(a.m);
+            AskDelete(a, v);
+        });
+    ImGui::EndDisabled();
+    ImGui::SetCursorPosY(below);
     for (auto& d : a.drives) {
         ImGui::PushID(U8(d.root).c_str());
         float u = 1.f - float(d.free) / float(d.total);

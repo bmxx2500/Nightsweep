@@ -32,6 +32,7 @@ bool Table(const char* id, std::initializer_list<std::pair<const char*, int>> co
 void Home(App& a);
 void Clean(App& a);
 void Storage(App& a);
+void AskDelete(App& a, const std::vector<std::wstring>& files);  // warns about important files first
 void GamesPage(App& a);
 void Startup(App& a);
 void Boost(App& a);

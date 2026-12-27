@@ -96,7 +96,7 @@ bool ProcessRunning(const std::vector<std::wstring>& exes) {
     return hit;
 }
 
-bool RunHidden(const std::wstring& exe, const std::wstring& args, DWORD* code) {
+bool RunHidden(const std::wstring& exe, const std::wstring& args, std::stop_token st) {
     wchar_t sys[MAX_PATH];
     GetSystemDirectoryW(sys, MAX_PATH);
     std::wstring app = std::wstring(sys) + L"\\" + exe, cmd = L"\"" + app + L"\" " + args;
@@ -104,12 +104,12 @@ bool RunHidden(const std::wstring& exe, const std::wstring& args, DWORD* code) {
     PROCESS_INFORMATION pi{};
     if (!CreateProcessW(app.c_str(), cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi))
         return false;
-    WaitForSingleObject(pi.hProcess, INFINITE);
+    while (WaitForSingleObject(pi.hProcess, 200) == WAIT_TIMEOUT && !st.stop_requested()) {
+    }
     DWORD c = 1;
     GetExitCodeProcess(pi.hProcess, &c);
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
-    if (code) *code = c;
     return c == 0;
 }
 

@@ -22,6 +22,10 @@ static std::string When(uint64_t t, bool day) {
 }
 
 void Logs(App& a) {
+    float top = ImGui::GetCursorPosY();
+    Right(180 * S);
+    if (Button("Open Recycle Bin", false, 180 * S)) Open(L"shell:RecycleBinFolder");
+    ImGui::SetCursorPosY(top);
     Heading("Logs", "What Nightsweep has cleared, moved and changed. This stays on your PC.");
     auto& h = a.history.entries;
     if (h.empty()) {

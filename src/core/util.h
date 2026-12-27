@@ -17,12 +17,14 @@ std::wstring Env(const wchar_t* name);  // empty if it is not set
 uint64_t Ticks(FILETIME t);
 uint64_t NowTicks();
 int DaysSince(uint64_t ticks);
+constexpr const char* kVersion = "1.0.1";  // also in res/app.rc and CMakeLists.txt
 constexpr uint64_t kHour = 36'000'000'000ull, kDay = kHour * 24;
 
 bool IsAdmin();
 bool RelaunchAsAdmin();
 bool ProcessRunning(const std::vector<std::wstring>& exes);
-bool RunHidden(const std::wstring& exe, const std::wstring& args, DWORD* code = nullptr);  // exe must live in System32
+// Runs one of Windows' own tools from System32 and waits. Stopping only stops the waiting: the tool finishes its work.
+bool RunHidden(const std::wstring& exe, const std::wstring& args, std::stop_token st = {});
 bool Open(const std::wstring& target);  // opens a folder, web address or Settings page
 void ShowInFolder(const std::wstring& file);
 
