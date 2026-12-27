@@ -1,0 +1,79 @@
+// Everything here happens inside one dummy folder that the test makes for itself. Your real files and settings are never touched.
+#include "clean.h"
+#include "games.h"
+#include "history.h"
+#include "startup.h"
+#include "storage.h"
+#include "sysinfo.h"
+#include "tweaks.h"
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+namespace fs = std::filesystem;
+static int bad, good;
+#define OK(name, x) ((x) ? (void)good++ : (void)(bad++, std::cout << "FAIL " << name << "\n"))
+static void Put(const fs::path& p, const std::string& s) { fs::create_directories(p.parent_path()); std::ofstream(p, std::ios::binary) << s; }
+static void Age(const fs::path& p, int days) { bool d = fs::is_directory(p); HANDLE h = CreateFileW(p.c_str(), FILE_WRITE_ATTRIBUTES, 7, nullptr, OPEN_EXISTING, d ? FILE_FLAG_BACKUP_SEMANTICS : 0, nullptr); auto t = NowTicks() - days * kDay; FILETIME f{(DWORD)t, (DWORD)(t >> 32)}; SetFileTime(h, &f, &f, &f); CloseHandle(h); }
+
+int wmain(int argc, wchar_t** argv) {
+    if (argc < 2) return std::cout << "Give an empty folder to test in\n", 2;
+    fs::path T = fs::path(argv[1]) / (L"t" + std::to_wstring(GetCurrentProcessId())); T.make_preferred(); fs::create_directories(T); std::stop_token st;
+
+    fs::path C = T / "cache", keep = T / "precious";
+    Put(keep / "photo.jpg", "irreplaceable"); Age(keep / "photo.jpg", 400);
+    Put(C / "old.tmp", std::string(1000, 'a')); Age(C / "old.tmp", 10); Put(C / "new.tmp", "new");
+    Put(C / "sub/deep/old2.tmp", std::string(500, 'b')); Age(C / "sub/deep/old2.tmp", 10); Age(C / "sub/deep", 10); Age(C / "sub", 10);
+    Put(C / "justmade/unpacked.dll", "old date, new file"); { HANDLE h = CreateFileW((C / "justmade/unpacked.dll").c_str(), FILE_WRITE_ATTRIBUTES, 7, nullptr, OPEN_EXISTING, 0, nullptr); auto t = NowTicks() - 900 * kDay; FILETIME f{(DWORD)t, (DWORD)(t >> 32)}; SetFileTime(h, nullptr, nullptr, &f); CloseHandle(h); }
+    Put(C / "locked.tmp", "in use"); Age(C / "locked.tmp", 10); HANDLE lock = CreateFileW((C / "locked.tmp").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    Put(C / "readonly.tmp", "ro"); Age(C / "readonly.tmp", 10); SetFileAttributesW((C / "readonly.tmp").c_str(), FILE_ATTRIBUTE_READONLY);
+    RunHidden(L"cmd.exe", L"/c mklink /J \"" + (C / "trap").wstring() + L"\" \"" + keep.wstring() + L"\""); OK("junction made", IsLink((C / "trap").wstring()));
+    JunkPlace p{C.wstring(), L"*", 72}; auto r = CleanPlace(p, st);
+    OK("old files gone", !fs::exists(C / "old.tmp") && !fs::exists(C / "sub")); OK("read-only junk gone", !fs::exists(C / "readonly.tmp")); OK("recent file kept", fs::exists(C / "new.tmp")); OK("fresh file with an old date kept", fs::exists(C / "justmade/unpacked.dll"));
+    OK("file in use kept and counted", fs::exists(C / "locked.tmp") && r.skipped == 1); OK("never follows a link out", fs::exists(keep / "photo.jpg") && fs::exists(C / "trap")); OK("counts are right", r.deleted == 3 && r.freed == 1502); CloseHandle(lock);
+    OK("a linked folder is refused", (CleanPlace({(C / "trap").wstring()}, st).deleted == 0 && fs::exists(keep / "photo.jpg")));
+    Put(C / "thumbcache_1.db", "x"); Put(C / "notes.db", "y"); CleanPlace({C.wstring(), L"thumbcache_*.db"}, st); OK("only matching names go", !fs::exists(C / "thumbcache_1.db") && fs::exists(C / "notes.db"));
+
+    auto L = Env(L"LOCALAPPDATA"), U = Env(L"USERPROFILE"), Win = Env(L"SystemRoot");
+    for (auto x : {std::wstring(), std::wstring(L"C:\\"), L, U, U + L"\\Documents", U + L"\\Downloads", Win, Win + L"\\System32", L + L"\\Temp\\..", L + L"\\Microsoft", L + L"\\Google\\Chrome\\User Data", T.wstring()}) OK("refuses to clean " + U8(x), !SafeRoot(x));
+    OK("allows the temp folder", SafeRoot(L + L"\\Temp")); for (auto& g : JunkGroups()) for (auto& x : g.places) OK("listed place is allowed: " + U8(x.root), !fs::exists(x.root) || SafeRoot(x.root) || IsLink(x.root));
+    OK("inside", Inside(L"C:\\a b\\c", L"C:\\a b") && !Inside(L"C:\\a bc\\d", L"C:\\a b") && !Inside(L"C:\\a b\\..\\x", L"C:\\a b"));
+
+    fs::path F = T / "files"; std::string big(300000, 'v'); Put(F / "film.mp4", big); Put(F / "copy/film copy.mp4", big); auto diff = big; diff.back() = 'x'; Put(F / "nearly.mp4", diff); Put(F / "small.txt", "hi"); Put(F / "AppData/hidden.bin", big); Put(F / "steamapps/game.pak", big); fs::create_hard_link(F / "film.mp4", F / "same file.mp4");
+    Progress pr; auto s = ScanStorage({F.wstring()}, st, pr, 100000); OK("finds big files, skips app and game folders", s.big.size() == 4); OK("sorts by type", s.kinds[Video] == 1200000 && s.kinds[Document] == 2); OK("one pair of copies; near match and hard link left out", s.copies.size() == 1 && s.copies[0].size() == 2);
+    Progress p3; auto fm = FolderSizes({F.wstring()}, st, p3); auto& in = fm[F.wstring()]; OK("folder sizes", in.size() == 3 && in[0].size == 300000 && fm[T.wstring()].size() == 1 && fm[T.wstring()][0].size == 1800002);
+    std::stop_source stop; stop.request_stop(); Progress p2; OK("stops when asked", ScanStorage({F.wstring()}, stop.get_token(), p2, 1).big.empty());
+
+    fs::path D = T / "dl"; Put(D / "old.zip", "1234"); Age(D / "old.zip", 60); Put(D / "new.zip", "x"); Put(D / "sub/older.pdf", "123456"); Age(D / "sub" / "older.pdf", 400); auto of = OldFiles(D.wstring(), st); OK("old downloads only", of.size() == 2 && of[0].size == 6 && of[0].kind == Document);
+    fs::path E = T / "folders"; fs::create_directories(E / "a/b/c"); fs::create_directories(E / "mix/empty"); Put(E / "mix/file.txt", "x"); fs::create_directories(E / ".git/x"); fs::create_directories(E / "proj/.git"); fs::create_directories(E / "linked"); RunHidden(L"cmd.exe", L"/c mklink /J \"" + (E / "linked" / "j").wstring() + L"\" \"" + keep.wstring() + L"\"");
+    auto em = EmptyFolders({E.wstring()}, st); std::sort(em.begin(), em.end()); OK("finds only truly empty folders", em.size() == 2 && em[0] == (E / "a").wstring() && em[1] == (E / "mix" / "empty").wstring());
+    OK("removes an empty tree", RemoveEmpty((E / "a").wstring()) && !fs::exists(E / "a")); OK("won't remove a folder with a file or link in it", !RemoveEmpty((E / "mix").wstring()) && !RemoveEmpty((E / "linked").wstring()) && fs::exists(E / "mix/file.txt") && fs::exists(keep / "photo.jpg"));
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); auto link = [&](const char* n, const std::wstring& to) { IShellLinkW* l; IPersistFile* pf; (void)CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&l)); l->SetPath(to.c_str()); l->QueryInterface(&pf); fs::create_directories(T / "lnk"); pf->Save((T / "lnk" / n).c_str(), TRUE); pf->Release(); l->Release(); };
+    link("good.lnk", (E / "mix" / "file.txt").wstring()); link("broken.lnk", (T / "nowhere" / "gone.exe").wstring()); link("usb.lnk", L"Q:\\game.exe"); auto bs = BrokenShortcuts({(T / "lnk").wstring()}, st); OK("only the broken shortcut", bs.size() == 1 && bs[0].path.ends_with(L"broken.lnk"));
+    fs::create_directories(T / "to"); Put(T / "to/m.txt", "already here"); Put(T / "from/m.txt", "moving"); auto mv = MoveFiles({(T / "from" / "m.txt").wstring()}, (T / "to").wstring(), nullptr); int cnt = 0; for (auto& x : fs::directory_iterator(T / "to")) { (void)x; cnt++; } OK("moves without replacing a file of the same name", mv.size() == 1 && cnt == 2 && fs::file_size(T / "to/m.txt") == 12);
+    for (auto& jg : JunkGroups()) if (jg.aged) { SetAge(jg, 0); for (auto& x : jg.places) OK("never keeps less than a day", x.minAgeHours == 24); }
+    auto logf = (T / "log" / "history.log").wstring(); { History hs(logf); OK("log starts empty", hs.entries.empty()); LogEntry one{0, "Cleared", "Temp\tfiles\n", 500, 3, 1, "", {"C:\\é\\a.tmp", "b"}}; OK("log saves", hs.Add(one) && hs.Add({0, "Turned on", "Game Mode"})); } { std::ofstream(logf, std::ios::app) << "damaged line\nE\tx\ty\n"; }
+    { History hs(logf); OK("log reads back, newest first, skipping damage", hs.entries.size() == 2 && hs.entries[0].what == "Game Mode" && hs.entries[1].what == "Temp files " && hs.entries[1].bytes == 500 && hs.entries[1].skipped == 1 && hs.entries[1].paths.size() == 2 && hs.entries[1].paths[0] == "C:\\é\\a.tmp"); OK("log clears", hs.Clear() && !fs::exists(logf)); }
+    Put(C / "a.log", "1"); auto cr = CleanPlace({C.wstring(), L"a.log"}, st); OK("clean-up lists what it deleted", cr.paths.size() == 1 && cr.paths[0].ends_with("a.log"));
+    auto si = SystemInfo(); auto it = InfoText(si); OK("system info", si.size() >= 5 && it.find("Model") != it.npos && it.find("Edition") != it.npos); wchar_t pc[256]; DWORD pn = 256; GetComputerNameW(pc, &pn); OK("system info leaves out the PC and user name", it.find(U8(pc)) == it.npos && it.find(U8(Env(L"USERNAME"))) == it.npos); OK("memory list", TopMemory().size() == 6);
+
+    fs::path G = T / "Steam"; auto esc = [](std::string x) { std::string o; for (char c : x) { if (c == '\\') o += c; o += c; } return o; }; fs::path lib2 = T / "Lib2";
+    Put(G / "steamapps/libraryfolders.vdf", "\"libraryfolders\"\n{\n\"0\"{\"path\"\t\t\"" + esc(G.string()) + "\"}\n\"1\"{\"path\"\t\t\"" + esc(lib2.string()) + "\"}}"); auto old = std::to_string(time(nullptr) - 200 * 86400);
+    Put(G / "steamapps/appmanifest_10.acf", "\"AppState\"{\"appid\"\t\"10\"\n\"name\"\t\"Old \\\"Quest\\\"\"\n\"installdir\"\t\"Quest\"\n\"SizeOnDisk\"\t\"5000\"\n\"LastPlayed\"\t\"" + old + "\"}"); Put(G / "steamapps/appmanifest_228980.acf", "\"appid\"\t\"228980\"\n\"name\"\t\"Steamworks\""); Put(lib2 / "steamapps/appmanifest_20.acf", "\"appid\"\t\"20\"\n\"name\"\t\"Never\"\n\"LastPlayed\"\t\"0\""); Put(lib2 / "steamapps/appmanifest_30.acf", "broken {{{");
+    auto g = SteamGames(G.wstring()); OK("reads both Steam libraries", g.size() == 2); for (auto& x : g) if (x.size) OK("game details", x.name == "Old \"Quest\"" && x.size == 5000 && DaysSince(x.lastPlayed) == 200 && x.uninstall == L"steam://uninstall/10"); else OK("never played", x.lastPlayed == 0);
+    Put(T / "Epic/a.item", "{\n\"DisplayName\": \"Epic One\",\n\"InstallLocation\": \"C:\\\\Games\\\\One\",\n\"InstallSize\": 7000,\n\"AppName\": \"one\",\n\"MainGameAppName\": \"one\"}"); Put(T / "Epic/b.item", "{\"DisplayName\": \"Extra\", \"AppName\": \"dlc\", \"MainGameAppName\": \"one\"}"); auto e = EpicGames((T / "Epic").wstring()); OK("Epic game, not its extra", e.size() == 1 && e[0].size == 7000 && e[0].folder == L"C:\\Games\\One");
+
+    // Settings: point "current user" at an empty dummy key, so real settings are never touched.
+    HKEY fake; RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\NightsweepTest", 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &fake, nullptr); RegOverridePredefKey(HKEY_CURRENT_USER, fake);
+    auto tw = Tweaks(); int tried = 0;
+    for (auto& t : tw) if (t.id == "gamemode" || t.id == "dvr" || t.id == "suggested") { tried++; bool was = t.on; OK("turns " + t.id + " over", Apply(t, !was) && t.get() == !was); OK("remembers " + t.id, Changed(tw) == 1); OK("puts " + t.id + " back", PutBack(tw) && t.get() == was && Changed(tw) == 0); }
+    OK("tried three settings", tried == 3);
+    const wchar_t* run = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"; for (auto n : {L"Dummy App", L"SecurityHealth"}) RegSetKeyValueW(HKEY_CURRENT_USER, run, n, REG_SZ, L"x.exe", 12);
+    auto find = [] { for (auto& a : StartupApps()) if (a.value == L"Dummy App") return a; return StartupApp{}; }; auto sa = find(); OK("startup app off and on again", sa.on && SetStartup(sa, false) && !find().on && SetStartup(sa, true) && find().on);
+    bool sec = false; for (auto& a : StartupApps()) sec |= a.name == "SecurityHealth"; OK("Windows Security is never offered", !sec);
+    RegOverridePredefKey(HKEY_CURRENT_USER, nullptr); RegCloseKey(fake); RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\NightsweepTest");
+
+    OK("sizes", Bytes(0) == "0 B" && Bytes(1536) == "1.50 KB" && Bytes(5ull << 30) == "5.00 GB" && Count(1234567) == "1,234,567");
+    Put(T / "bin/nightsweep test file.txt", "recycle me"); auto gone = Recycle({(T / "bin" / "nightsweep test file.txt").wstring()}, nullptr); OK("moves a file to the Recycle Bin", gone.size() == 1);
+    std::cout << good << " passed, " << bad << " failed\n"; return bad != 0;
+}

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Engine"><UniqueIdentifier>{755414ac-5f1c-5ebc-9415-6eee50d24a91}</UniqueIdentifier></Filter>
+    <Filter Include="Tests"><UniqueIdentifier>{2f84cece-180f-501c-89b5-4dc4f8593e99}</UniqueIdentifier></Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\tests\tests.cpp"><Filter>Tests</Filter></ClCompile>
+    <ClCompile Include="..\src\util.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\clean.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\storage.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\games.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\startup.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\tweaks.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\sysinfo.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\history.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClInclude Include="..\src\util.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\clean.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\storage.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\games.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\startup.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\tweaks.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\sysinfo.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\history.h"><Filter>Engine</Filter></ClInclude>
+  </ItemGroup>
+</Project>

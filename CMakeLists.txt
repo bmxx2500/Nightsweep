@@ -1,0 +1,31 @@
+cmake_minimum_required(VERSION 3.24)
+project(Nightsweep VERSION 1.0.0 LANGUAGES CXX RC)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")   # one exe, no extra installs
+add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
+add_compile_options(/utf-8 /EHsc /MP)
+
+set(IM third_party/imgui)
+add_library(imgui STATIC ${IM}/imgui.cpp ${IM}/imgui_draw.cpp ${IM}/imgui_tables.cpp ${IM}/imgui_widgets.cpp
+  ${IM}/backends/imgui_impl_win32.cpp ${IM}/backends/imgui_impl_dx11.cpp)
+target_include_directories(imgui PUBLIC ${IM} ${IM}/backends)
+target_link_libraries(imgui PUBLIC d3d11 dxgi d3dcompiler dwmapi)
+
+add_library(core STATIC src/util.cpp src/clean.cpp src/storage.cpp src/games.cpp src/startup.cpp src/tweaks.cpp src/sysinfo.cpp src/history.cpp)
+target_include_directories(core PUBLIC src)
+target_compile_options(core PRIVATE /W4)
+target_link_libraries(core PUBLIC shell32 ole32 advapi32 user32 powrprof bcrypt shlwapi dxgi)
+
+add_executable(Nightsweep WIN32 src/main.cpp src/ui.cpp src/widgets.cpp src/app.rc)
+target_compile_options(Nightsweep PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/W4>)
+target_link_libraries(Nightsweep PRIVATE core imgui windowscodecs)
+target_link_options(Nightsweep PRIVATE /MANIFEST:NO)
+
+add_executable(tests tests/tests.cpp)
+target_link_libraries(tests PRIVATE core)
+
+option(SHOTS "Developer option: lets the app save pictures of its pages" OFF)
+if(SHOTS)
+  target_compile_definitions(Nightsweep PRIVATE NIGHTSWEEP_SHOTS)
+endif()

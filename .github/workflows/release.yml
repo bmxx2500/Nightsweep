@@ -1,0 +1,35 @@
+# Pushing a tag such as v1.0.0 builds the app, runs the tests and publishes a release.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        shell: cmd
+        run: call .\build.bat
+      - name: Test on dummy files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\dummy" | Out-Null
+          .\build\tests.exe "$env:RUNNER_TEMP\dummy" | Tee-Object -Variable out
+          if ($LASTEXITCODE) { $out | Where-Object { $_ -like 'FAIL*' } | ForEach-Object { "::error::$_" }; exit 1 }
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item build\Nightsweep.exe, README.md out
+          Copy-Item third_party\imgui\LICENSE.txt "out\Dear ImGui licence.txt"
+          Compress-Archive out\* Nightsweep-windows-x64.zip
+          (Get-FileHash Nightsweep-windows-x64.zip).Hash + '  Nightsweep-windows-x64.zip' | Out-File SHA256.txt -Encoding ascii
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$env:GITHUB_REF_NAME" Nightsweep-windows-x64.zip SHA256.txt --verify-tag --title "Nightsweep $env:GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
