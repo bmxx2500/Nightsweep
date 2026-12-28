@@ -578,6 +578,7 @@ static void Usb(const fs::path& T) {
         now.reset();
         for (auto& x : UsbDrives(true))
             if (x.root == v.root) now = x;
+        std::cout << "NOTE formatted: " << (now ? now->format + " [" + now->label + "]" : "not found") << "\n";
         OK(std::string("formats as ") + fmt + " " + what, what.empty() && now && now->format == fmt &&
                                                               !_stricmp(now->label.c_str(), name) &&
                                                               !fs::exists(v.root + L"file.bin"));

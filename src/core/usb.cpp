@@ -623,13 +623,15 @@ std::string FormatDrive(const FormatPlan& p, std::stop_token st) {
     // By its permanent name, not its letter, which Windows could give to another drive
     auto volume = p.drive.volume;
     if (volume.ends_with(L'\\')) volume.pop_back();
-    auto r = RunTool(
-        System(L"format.com"),
-        volume + L" /FS:" + W(p.format) + L" /V:\"" + W(Trim(p.label)) + L"\"" + (p.full ? L"" : L" /Q") + L" /X /Y",
-        false, st);
+    auto r = RunTool(System(L"format.com"),
+                     volume + L" /FS:" + W(p.format) + L" /V:\"\"" + (p.full ? L"" : L" /Q") + L" /X /Y", false, st);
     wchar_t fs[32]{};
     bool ok = r.ran && !r.code &&
               GetVolumeInformationW(p.drive.root.c_str(), nullptr, 0, nullptr, nullptr, nullptr, fs, 32) &&
               !_stricmp(U8(fs).c_str(), p.format.c_str());
+    // Named afterwards: the format tool keeps the quotes a name with a space needs
+    auto name = Trim(p.label);
+    if (ok && !name.empty() && !SetVolumeLabelW(p.drive.root.c_str(), W(name).c_str()))
+        return "It was formatted, but Windows didn't accept the name.";
     return ok ? "" : "Windows couldn't format it. Close anything using the drive and try again.";
 }
