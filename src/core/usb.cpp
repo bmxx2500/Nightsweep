@@ -1,8 +1,13 @@
 #include "usb.h"
+#include <initguid.h>
+#include <cfgmgr32.h>
+#include <powrprof.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <wbemidl.h>
 #include <winioctl.h>
+#include <usbiodef.h>
+#include <usbioctl.h>
 #include <wrl/client.h>
 #include <algorithm>
 #include <cmath>
@@ -422,6 +427,166 @@ UsbHealth CheckHealth(const UsbDrive& d, std::stop_token st) {
     h.when = NowTicks();
     if (SUCCEEDED(co)) CoUninitialize();
     return h;
+}
+
+/* Speed */
+
+UsbLink Connection(const UsbDrive& d) {
+    UsbLink link;
+    GUID disks = GUID_DEVINTERFACE_DISK, hubs = GUID_DEVINTERFACE_USB_HUB;
+    ULONG len = 0;
+    if (CM_Get_Device_Interface_List_SizeW(&len, &disks, nullptr, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) || !len)
+        return link;
+    std::wstring all(len, 0);
+    if (CM_Get_Device_Interface_ListW(&disks, nullptr, all.data(), len, CM_GET_DEVICE_INTERFACE_LIST_PRESENT))
+        return link;
+    for (auto* p = all.c_str(); *p; p += wcslen(p) + 1) {
+        STORAGE_DEVICE_NUMBER n{};
+        DWORD got = 0;
+        Handle disk{CreateFileW(p, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr)};
+        if (!disk ||
+            !DeviceIoControl(disk.h, IOCTL_STORAGE_GET_DEVICE_NUMBER, nullptr, 0, &n, sizeof n, &got, nullptr) ||
+            n.DeviceNumber != d.number)
+            continue;
+        static constexpr DEVPROPKEY kInstance{
+            {0x78c34fc8, 0x104a, 0x4aca, {0x9e, 0xa4, 0x52, 0x4d, 0x52, 0x99, 0x6e, 0x57}}, 256};
+        wchar_t id[MAX_DEVICE_ID_LEN]{};
+        DEVPROPTYPE type;
+        ULONG size = sizeof id;
+        DEVINST dev, up;
+        if (CM_Get_Device_Interface_PropertyW(p, &kInstance, &type, (BYTE*)id, &size, 0) ||
+            CM_Locate_DevNodeW(&dev, id, 0))
+            continue;
+        for (; !CM_Get_Parent(&up, dev, 0); dev = up) {  // up from the disk to the hub it's plugged into
+            wchar_t hub[1024]{};
+            if (CM_Get_Device_IDW(up, id, MAX_DEVICE_ID_LEN, 0) ||
+                CM_Get_Device_Interface_ListW(&hubs, id, hub, 1024, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) || !hub[0])
+                continue;
+            DWORD port = 0;
+            size = sizeof port;
+            Handle h{CreateFileW(hub, GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr)};
+            if (!h || CM_Get_DevNode_Registry_PropertyW(dev, CM_DRP_ADDRESS, nullptr, &port, &size, 0)) return link;
+            alignas(8) char b[sizeof(USB_NODE_CONNECTION_INFORMATION_EX) + 30 * sizeof(USB_PIPE_INFO)]{};
+            auto* i = (USB_NODE_CONNECTION_INFORMATION_EX*)b;
+            i->ConnectionIndex = port;
+            if (DeviceIoControl(h.h, IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX, b, sizeof b, b, sizeof b, &got,
+                                nullptr))
+                link.now = i->Speed == UsbHighSpeed    ? UsbLink::Usb2
+                           : i->Speed == UsbSuperSpeed ? UsbLink::Usb3
+                                                       : UsbLink::Usb1;
+            USB_NODE_CONNECTION_INFORMATION_EX_V2 v{};
+            v.ConnectionIndex = port;
+            v.Length = sizeof v;
+            v.SupportedUsbProtocols.Usb300 = 1;
+            if (DeviceIoControl(h.h, IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2, &v, sizeof v, &v, sizeof v, &got,
+                                nullptr)) {
+                auto f = v.Flags;
+                if (f.DeviceIsOperatingAtSuperSpeedOrHigher) link.now = UsbLink::Usb3;
+                if (f.DeviceIsOperatingAtSuperSpeedPlusOrHigher) link.now = UsbLink::Usb3Plus;
+                link.faster = f.DeviceIsSuperSpeedCapableOrHigher && !f.DeviceIsOperatingAtSuperSpeedOrHigher;
+            }
+            // A USB 3 socket is two ports to Windows, a slow one and a fast one, and each knows its partner
+            alignas(8) char q[sizeof(USB_PORT_CONNECTOR_PROPERTIES) + 512]{};
+            auto* c = (USB_PORT_CONNECTOR_PROPERTIES*)q;
+            c->ConnectionIndex = port;
+            link.fastPort = DeviceIoControl(h.h, IOCTL_USB_GET_PORT_CONNECTOR_PROPERTIES, q, sizeof q, q, sizeof q,
+                                            &got, nullptr) &&
+                            c->CompanionPortNumber;
+            return link;
+        }
+    }
+    return link;
+}
+
+SpeedTest TestSpeed(const std::wstring& root, std::stop_token st, uint64_t size, double limit) {
+    SpeedTest t;
+    constexpr DWORD kPiece = 4 << 20;
+    ULARGE_INTEGER mine{};
+    if (!GetDiskFreeSpaceExW(root.c_str(), &mine, nullptr, nullptr) || mine.QuadPart < size * 2)
+        return t.error = "There isn't enough free space on it for a speed test.", t;
+    auto path = root + L"nightsweep speed test " + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+    // Windows deletes the file as soon as it's closed, even if Nightsweep crashes
+    Handle f{CreateFileW(Long(path).c_str(), GENERIC_READ | GENERIC_WRITE | DELETE, 0, nullptr, CREATE_NEW,
+                         FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE | FILE_FLAG_NO_BUFFERING, nullptr)};
+    if (!f) return t.error = "Windows wouldn't let the test write to it.", t;
+    std::unique_ptr<void, void (*)(void*)> b{VirtualAlloc(nullptr, kPiece, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE),
+                                             [](void* p) { VirtualFree(p, 0, MEM_RELEASE); }};
+    if (!b) return t.error = "There isn't enough free memory for the test.", t;
+    auto* v = (uint32_t*)b.get();  // varied, because some drives cheat with files full of zeros
+    for (uint32_t i = 0, x = 2463534242; i < kPiece / 4; i++) x ^= x << 13, x ^= x >> 17, x ^= x << 5, v[i] = x;
+    LARGE_INTEGER hz, a, z;
+    QueryPerformanceFrequency(&hz);
+    uint64_t wrote = 0;
+    for (int pass = 0; pass < 2; pass++) {
+        uint64_t done = 0, want = pass ? wrote : size;
+        double spent = 0;
+        SetFilePointerEx(f.h, {}, nullptr, FILE_BEGIN);
+        QueryPerformanceCounter(&a);
+        while (done < want && spent < limit) {
+            DWORD n = 0;
+            if (st.stop_requested()) return t.error = "The test was stopped.", t;
+            if (!(pass ? ReadFile(f.h, v, kPiece, &n, nullptr) : WriteFile(f.h, v, kPiece, &n, nullptr)) || !n)
+                return t.error = pass ? "The drive failed while reading." : "The drive failed while writing.", t;
+            done += n;
+            QueryPerformanceCounter(&z);
+            spent = double(z.QuadPart - a.QuadPart) / hz.QuadPart;
+        }
+        if (!pass) {
+            FlushFileBuffers(f.h);
+            wrote = done;
+        }
+        QueryPerformanceCounter(&z);
+        spent = double(z.QuadPart - a.QuadPart) / hz.QuadPart;
+        (pass ? t.read : t.write) = done / 1e6 / std::max(spent, 1e-6);
+    }
+    return t;
+}
+
+std::optional<bool> FastWrites(const UsbDrive& d) {
+    Handle v{OpenVolume(d.root, 0)};
+    STORAGE_HOTPLUG_INFO i{sizeof i};
+    DWORD n = 0;
+    if (!v || !DeviceIoControl(v.h, IOCTL_STORAGE_GET_HOTPLUG_INFO, nullptr, 0, &i, sizeof i, &n, nullptr)) return {};
+    return !i.DeviceHotplug;
+}
+
+bool SetFastWrites(const UsbDrive& d, bool on) {
+    if (!IsAdmin() || !StillThere(d)) return false;
+    Handle v{CreateFileW((L"\\\\.\\PhysicalDrive" + std::to_wstring(d.number)).c_str(), GENERIC_READ | GENERIC_WRITE,
+                         FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr)};
+    STORAGE_HOTPLUG_INFO i{sizeof i};
+    DWORD n = 0;
+    if (!v || !DeviceIoControl(v.h, IOCTL_STORAGE_GET_HOTPLUG_INFO, nullptr, 0, &i, sizeof i, &n, nullptr))
+        return false;
+    i.DeviceHotplug = !on;
+    i.WriteCacheEnableOverride = FALSE;  // the riskier setting that ignores the drive's own safety checks stays off
+    return DeviceIoControl(v.h, IOCTL_STORAGE_SET_HOTPLUG_INFO, &i, sizeof i, nullptr, 0, &n, nullptr);
+}
+
+std::vector<Tweak> UsbTweaks() {
+    static constexpr GUID kUsb{0x2a737441, 0x1930, 0x4402, {0x8d, 0x77, 0xb2, 0xbe, 0xbb, 0xa3, 0x08, 0xa3}},
+        kSleep{0x48e6b7a6, 0x50f5, 0x4782, {0xa5, 0xd4, 0x53, 0xbb, 0x8f, 0x07, 0xe2, 0x26}};
+    auto plan = [] {
+        GUID *g = nullptr, r{};
+        if (!PowerGetActiveScheme(nullptr, &g) && g) r = *g;
+        LocalFree(g);
+        return r;
+    };
+    std::vector<Tweak> t;
+    t.push_back(
+        {"usbsleep", "Keep USB ports awake",
+         "Stops Windows putting ports to sleep while plugged in, so drives don't pause to wake up.", false, false,
+         [plan] {
+             auto g = plan();
+             DWORD v = 1;
+             return !PowerReadACValueIndex(nullptr, &g, &kUsb, &kSleep, &v) && !v;
+         },
+         [plan](bool on) {
+             auto g = plan();
+             return !PowerWriteACValueIndex(nullptr, &g, &kUsb, &kSleep, !on) && !PowerSetActiveScheme(nullptr, &g);
+         }});
+    for (auto& x : t) x.on = x.get();
+    return t;
 }
 
 /* Clean-up */

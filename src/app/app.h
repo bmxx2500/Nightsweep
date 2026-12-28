@@ -40,6 +40,10 @@ struct UsbPage {
     std::map<std::wstring, UsbHealth> health;  // by the drive's permanent name
     std::map<std::wstring, UsbJunk> junk;
     std::map<std::wstring, Notes> notes;
+    std::map<std::wstring, UsbLink> links;
+    std::map<std::wstring, std::optional<bool>> fast;
+    std::map<std::wstring, SpeedTest> speeds;
+    std::vector<Tweak> tweaks;
     bool bin = false, check = true, full = false, sure = false;
     int format = 0;
     char name[33]{};

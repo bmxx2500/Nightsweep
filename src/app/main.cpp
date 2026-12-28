@@ -254,6 +254,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR args, int show) {
                                          {"Speed with mixed files", "142 MB/s"},
                                          {"Read test", "80 files read without a problem"}},
                                         NowTicks()};
+            app.usb.links[u.volume] = {UsbLink::Usb2, true, true};
+            app.usb.fast[u.volume] = false;
+            app.usb.speeds[u.volume] = {38, 24, ""};
             app.usb.junk[u.volume].binFiles = 12;
             app.usb.junk[u.volume].binSize = 340 << 20;
             app.usb.junk[u.volume].files = {{L"E:\\Thumbs.db", 2 << 20}};

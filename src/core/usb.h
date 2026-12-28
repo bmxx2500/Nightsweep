@@ -1,6 +1,7 @@
 #pragma once
 #include "clean.h"
 #include "storage.h"
+#include "tweaks.h"
 #include <optional>
 
 /* Drives plugged in by USB. Windows' own drive, and anything Windows or Nightsweep is using, can be looked at but
@@ -44,6 +45,30 @@ struct ReadTest {
 };
 
 ReadTest TestReading(const std::wstring& root, std::stop_token st, double seconds = 15);  // reads some of the files
+
+/* Speed */
+struct UsbLink {
+    enum { Unknown, Usb1, Usb2, Usb3, Usb3Plus } now = Unknown;
+
+    bool faster = false;    // the drive can go faster than this
+    bool fastPort = false;  // and so can the port, which leaves the cable or a loose plug
+};
+
+UsbLink Connection(const UsbDrive& d);
+
+struct SpeedTest {
+    double read = 0, write = 0;  // MB a second
+    std::string error;
+};
+
+/** Writes one temporary file, reads it back and deletes it. Nothing else is touched. */
+SpeedTest TestSpeed(const std::wstring& root, std::stop_token st, uint64_t size = 256ull << 20, double seconds = 8);
+
+/** Windows' "Better performance" setting: finished writes wait in memory, so the drive must be ejected before it's
+    unplugged. Nothing when Windows won't say. */
+std::optional<bool> FastWrites(const UsbDrive& d);
+bool SetFastWrites(const UsbDrive& d, bool on);
+std::vector<Tweak> UsbTweaks();
 
 /* Scan, repair and defragment, using Windows' own tools */
 struct ToolResult {

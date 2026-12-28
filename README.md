@@ -17,7 +17,7 @@ A purple and black PC optimiser for Windows. It finds junk, big files and games 
 | **Clean-up** | Temporary files, crash reports, logs, and browser, app and game caches |
 | **Debloat** | Remove built-in Windows apps, Edge, antivirus and preinstalled programs |
 | **Storage** | Big files, copies, folder sizes, old downloads, empty folders and broken shortcuts |
-| **USB drives** | Drive health, virus and error scans, clean-up, defragmenting, backups and formatting |
+| **USB drives** | Drive health, speed test and faster settings, virus and error scans, clean-up, defragmenting, backups and formatting |
 | **Games and apps** | Steam, Epic and GOG games by size, and when you last played your Steam games |
 | **Startup** | Choose which apps open with Windows |
 | **Boost** | Laptop game mode, Windows' Game Mode, power plan and other settings you can switch back, plus restore points and Windows repair |
@@ -91,7 +91,7 @@ To change what Clean-up can clear, start with the `kSpots` table in [`src/core/c
 
 ## Publish a new version
 
-Update `docs/release-notes.md` and the version in `res/app.rc`, `CMakeLists.txt` and `src/core/util.h`, then push a tag such as `v1.9.1`. GitHub builds the app, runs the tests and publishes the release.
+Update `docs/release-notes.md` and the version in `res/app.rc`, `CMakeLists.txt` and `src/core/util.h`, then push a tag such as `v1.10.1`. GitHub builds the app, runs the tests and publishes the release.
 
 ## Licence
 

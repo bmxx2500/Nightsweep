@@ -526,6 +526,14 @@ static void Usb(const fs::path& T) {
     }
     auto t = TestReading(root, st, 3);
     OK("reads files to test them", t.files == 1 && !t.failed && t.bytes == 3 << 20);
+    auto speed = TestSpeed(root, st, 16ull << 20, 3);
+    OK("tests speed " + speed.error, speed.error.empty() && speed.read > 0 && speed.write > 0);
+    bool left = false;
+    for (auto& x : fs::directory_iterator(D)) left |= x.path().filename().wstring().starts_with(L"nightsweep speed");
+    OK("deletes the speed test file", !left);
+    OK("won't fill a drive to test it", !TestSpeed(root, st, 1ull << 60).error.empty());
+    for (auto& x : drives) OK("reads the write setting", FastWrites(x).has_value());
+    OK("won't change Windows' drive", !SetFastWrites(c, true) && !SetFastWrites(c, false));
     auto j = FindUsbJunk(root, st);
     OK("finds only leftovers", j.files.size() == 4 && j.binned.size() == 1);
     auto outside = j;
@@ -567,6 +575,16 @@ static void Usb(const fs::path& T) {
     OK("checks for errors", ScanForErrors(v, st) == Scan::Clean);
     OK("repairs", RepairErrors(v, st));
     if (WhyNoDefrag(v).empty()) OK("defragments", Defragment(v, st));
+    if (auto was = FastWrites(v)) {
+        bool set = SetFastWrites(v, !*was);
+        auto after = FastWrites(v);
+        std::cout << "NOTE faster writing was " << *was << ", change " << set << ", now " << after.value_or(*was)
+                  << "\n";
+        OK("puts the write setting back", !set || (SetFastWrites(v, *was) && FastWrites(v) == was));
+    }
+    auto awake = UsbTweaks();
+    bool was = awake[0].get(), ok1 = awake[0].set(!was), flipped = awake[0].get() != was, ok2 = awake[0].set(was);
+    OK("keeps USB ports awake, and undoes it", ok1 && flipped && ok2 && awake[0].get() == was);
     auto wrong = v;
     wrong.disk++;
     OK("won't format a different disk",

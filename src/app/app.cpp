@@ -15,6 +15,7 @@ void App::Init(HWND h) {
     startup = StartupApps();
     tweaks = Tweaks();
     misc = MiscTweaks();
+    usb.tweaks = UsbTweaks();
     drives = Drives();
     rig = ThisPc();
     gameMode = rig.laptop && GameModeOn();

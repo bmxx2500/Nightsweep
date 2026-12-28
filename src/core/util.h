@@ -17,7 +17,7 @@ std::wstring Env(const wchar_t* name);  // empty if it is not set
 uint64_t Ticks(FILETIME t);
 uint64_t NowTicks();
 int DaysSince(uint64_t ticks);
-constexpr const char* kVersion = "1.9.0";  // also in res/app.rc and CMakeLists.txt
+constexpr const char* kVersion = "1.10.0";  // also in res/app.rc and CMakeLists.txt
 constexpr uint64_t kHour = 36'000'000'000ull, kDay = kHour * 24;
 
 bool IsAdmin();

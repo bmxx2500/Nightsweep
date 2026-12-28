@@ -1,6 +1,8 @@
 // USB drives: health, scans, clean-up, defragmenting, backups and formatting.
 #include "../pages.h"
 
+#include <shellapi.h>
+
 using namespace ui;
 
 static const char* const kFormats[] = {"exFAT", "NTFS", "FAT32"};
@@ -10,8 +12,13 @@ static void Refresh(App& a) {  // on its own thread, because a sleeping drive ca
     if (a.usb.look.joinable()) a.usb.look.join();
     a.usb.look = std::jthread([&a] {
         auto found = UsbDrives();
+        std::map<std::wstring, UsbLink> links;
+        std::map<std::wstring, std::optional<bool>> fast;
+        for (auto& d : found) links[d.volume] = Connection(d), fast[d.volume] = FastWrites(d);
         {
             std::lock_guard l(a.m);
+            a.usb.links = std::move(links);
+            a.usb.fast = std::move(fast);
             a.usb.drives = std::move(found);
             a.usb.done = true;
         }
@@ -73,7 +80,7 @@ static void DriveCard(App& a, const UsbDrive& d) {
     std::string kind = d.media == UsbKind::Flash      ? "USB stick or memory card"
                        : d.media == UsbKind::HardDisk ? "Hard drive"
                        : d.media == UsbKind::Ssd      ? "Solid state drive"
-                                                    : "USB drive";
+                                                      : "USB drive";
     Text((kind + (d.model.empty() ? "" : "  ·  " + d.model) + (d.format.empty() ? "" : "  ·  " + d.format) +
           (d.locked ? "  ·  Write protected" : ""))
              .c_str(),
@@ -141,6 +148,81 @@ static void HealthCard(App& a, const UsbDrive& d) {
         Wrapped("Drives can fail without warning, so keep a backup of anything you'd miss.");
     }
     EndCard();
+}
+
+static void Faster(App& a, const UsbDrive& d, bool on) {
+    Run(a, "Changing USB drive settings", d, false, [&a, on](const UsbDrive& u, std::stop_token) {
+        bool ok = SetFastWrites(u, on);
+        std::lock_guard l(a.m);
+        if (ok) a.Log({0, on ? "Turned on" : "Turned off", "Faster writing for " + u.Name()});
+        a.Say(ok ? "Done. Eject the drive and plug it back in to finish." : "Windows didn't allow that change.", !ok);
+    });
+}
+
+static void SpeedCard(App& a, const UsbDrive& d) {
+    BeginCard("speed");
+    Text("Speed", kText, head, 20);
+    auto link = a.usb.links[d.volume];
+    static const char* const ports[] = {"", "USB 1, which is very slow", "USB 2, which tops out around 40 MB/s",
+                                        "USB 3, up to around 450 MB/s", "Fast USB 3, up to around 1,000 MB/s or more"};
+    if (link.now) {
+        Text((std::string("Connected with ") + ports[link.now] + ".").c_str(), kMuted);
+        if (link.faster)
+            Wrapped(
+                link.fastPort
+                    ? "The drive and this port both support USB 3, but they're connected at the slower USB 2 speed. "
+                      "That's nearly always the cable or a loose plug. Eject the drive, push both ends in firmly, "
+                      "then try another USB 3 cable. This helps more than any setting."
+                    : "This drive can go faster than this port. Plug it straight into a USB 3 port, often blue or "
+                      "marked SS, using a USB 3 cable. This helps more than any setting.",
+                kAmber);
+    }
+    auto t = a.usb.speeds.find(d.volume);
+    bool has = t != a.usb.speeds.end();
+    std::string found;
+    if (has) {
+        char b[90];
+        sprintf_s(b, "Reads at %.0f MB/s and writes at %.0f MB/s.", t->second.read, t->second.write);
+        found = t->second.error.empty() ? b : t->second.error;
+    }
+    float y = Row("Test the speed",
+                  has ? found : "Writes a temporary 256 MB file, reads it back and deletes it. Takes up to 20 seconds.",
+                  170 * S);
+    if (RowButton(y, has ? "Test again" : "Test speed", !a.busy && !d.format.empty() && !d.locked))
+        Run(a, "Testing USB drive speed", d, true, [&a](const UsbDrive& u, std::stop_token st) {
+            auto r = TestSpeed(u.root, st);
+            std::lock_guard l(a.m);
+            a.usb.speeds[u.volume] = std::move(r);
+        });
+    if (auto fast = a.usb.fast[d.volume]) {
+        ImGui::Separator();
+        y = Row(
+            "Faster writing",
+            "Lets Windows finish writes in the background. Always eject the drive before you unplug it, or you could "
+            "lose files. Needs administrator access.",
+            46 * S);
+        float end = ImGui::GetCursorPosY();
+        ImGui::SetCursorPosY(y + 8 * S);
+        Right(46 * S);
+        ImGui::BeginDisabled(a.busy || !a.admin);
+        if (Toggle("fast", *fast)) {
+            if (*fast)
+                Faster(a, d, false);
+            else
+                a.ask = Confirm{"Turn on faster writing for " + d.Name() + "?",
+                                "From then on, always eject this drive before you unplug it. If you pull it out or the "
+                                "power goes, files that were still being saved can be lost or damaged.",
+                                "Turn on", false, [&a, d] { Faster(a, d, true); }};
+        }
+        ImGui::EndDisabled();
+        ImGui::SetCursorPosY(std::max(end, y + 46 * S));
+        ImGui::Dummy({0, 0});
+        if (Link("Eject a drive safely"))
+            ShellExecuteW(nullptr, L"open", L"rundll32.exe", L"shell32.dll,Control_RunDLL hotplug.dll", nullptr,
+                          SW_SHOWNORMAL);
+    }
+    EndCard();
+    TweakRows(a, a.usb.tweaks);
 }
 
 static void ScanCard(App& a, const UsbDrive& d) {
@@ -248,12 +330,13 @@ static void TidyCard(App& a, const UsbDrive& d) {
     }
     ImGui::Separator();
     auto why = WhyNoDefrag(d);
-    float y = Row("Defragment",
-                  !why.empty()                 ? "Not needed. " + why
-                  : d.media == UsbKind::HardDisk ? "Puts scattered files back together, so the drive reads faster. A big "
-                                                 "drive can take hours."
-                                               : "Windows picks what suits this drive. It can take a while.",
-                  170 * S);
+    float y =
+        Row("Defragment",
+            !why.empty()                   ? "Not needed. " + why
+            : d.media == UsbKind::HardDisk ? "Puts scattered files back together, so the drive reads faster. A big "
+                                             "drive can take hours."
+                                           : "Windows picks what suits this drive. It can take a while.",
+            170 * S);
     if (RowButton(y, "Defragment", can && why.empty() && a.admin))
         a.ask =
             Confirm{"Defragment " + d.Name() + "?",
@@ -421,6 +504,7 @@ void Usb(App& a) {
     ImGui::PushID(U8(d->root).c_str());
     DriveCard(a, *d);
     HealthCard(a, *d);
+    SpeedCard(a, *d);
     BackupCard(a, *d);
     ScanCard(a, *d);
     TidyCard(a, *d);

@@ -37,7 +37,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
-      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;d3d11.lib;d3dcompiler.lib;windowscodecs.lib;mfuuid.lib;winhttp.lib;iphlpapi.lib;wbemuuid.lib;oleaut32.lib;dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;d3d11.lib;d3dcompiler.lib;windowscodecs.lib;mfuuid.lib;winhttp.lib;iphlpapi.lib;wbemuuid.lib;oleaut32.lib;cfgmgr32.lib;dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
@@ -54,7 +54,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
-      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;d3d11.lib;d3dcompiler.lib;windowscodecs.lib;mfuuid.lib;winhttp.lib;iphlpapi.lib;wbemuuid.lib;oleaut32.lib;dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;d3d11.lib;d3dcompiler.lib;windowscodecs.lib;mfuuid.lib;winhttp.lib;iphlpapi.lib;wbemuuid.lib;oleaut32.lib;cfgmgr32.lib;dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
