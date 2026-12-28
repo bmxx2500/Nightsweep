@@ -245,7 +245,7 @@ std::vector<FoundApp> FindBuiltIn(std::stop_token st) {
     return out;
 }
 
-std::string RemoveFamily(const std::wstring& family) {
+static std::string RemoveOnce(const std::wstring& family, bool& system) {
     std::string why;
     OnOwnThread([&] {
         try {
@@ -253,6 +253,7 @@ std::string RemoveFamily(const std::wstring& family) {
             std::vector<winrt::hstring> names;
             for (auto&& p : Packages(pm, family)) {
                 if (p.SignatureKind() == winrt::Windows::ApplicationModel::PackageSignatureKind::System) {
+                    system = true;
                     why = "It's part of Windows.";
                     return;
                 }
@@ -271,6 +272,16 @@ std::string RemoveFamily(const std::wstring& family) {
         }
     });
     return why;
+}
+
+// Windows can refuse for a moment while it's still busy with the same app, so give it another chance
+std::string RemoveFamily(const std::wstring& family) {
+    for (int tries = 1;; tries++) {
+        bool system = false;
+        auto why = RemoveOnce(family, system);
+        if (why.empty() || system || tries == 3 || !HasFamily(family)) return why;
+        Sleep(1500);
+    }
 }
 
 // PC makers' helper programs can ask Windows to put an app back while it's still being removed
