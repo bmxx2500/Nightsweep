@@ -17,6 +17,7 @@ A purple and black PC optimiser for Windows. It finds junk, big files and games 
 | **Clean-up** | Temporary files, crash reports, logs, and browser, app and game caches |
 | **Debloat** | Remove built-in Windows apps, Edge, antivirus and preinstalled programs |
 | **Storage** | Big files, copies, folder sizes, old downloads, empty folders and broken shortcuts |
+| **USB drives** | Drive health, virus and error scans, clean-up, defragmenting, backups and formatting |
 | **Games and apps** | Steam, Epic and GOG games by size, and when you last played your Steam games |
 | **Startup** | Choose which apps open with Windows |
 | **Boost** | Laptop game mode, Windows' Game Mode, power plan and other settings you can switch back, plus restore points and Windows repair |
@@ -25,6 +26,8 @@ A purple and black PC optimiser for Windows. It finds junk, big files and games 
 | **Logs** | Everything it has cleared, moved or changed |
 
 ![The Debloat page listing built-in apps with their sizes](docs/images/debloat.png)
+
+![The USB drives page showing a healthy drive, with example data](docs/images/usb.png)
 
 ![The Upgrades page comparing FPS for an i5-9400F with an RTX 2060 and an RTX 5060](docs/images/upgrades.png)
 
@@ -43,6 +46,7 @@ FPS figures are estimates worked out from [TechSpot](https://www.techspot.com/be
 - Clean-up can only touch a fixed list of cache folders, and never follows links out of them. What it clears is gone for good.
 - Your own files go to the Recycle Bin instead.
 - Temporary files from the last day are always kept.
+- It never offers to format the drive Windows runs from. Before formatting any other, it asks twice, offers a backup, and checks the drive hasn't been swapped.
 - It won't turn off Windows Security.
 - Nothing about you or your PC is sent anywhere. If you choose to show online wallpapers, the app downloads them from Xbox's website, and saves the ones you pick in `C:\NightSweep`. Live game wallpapers come from Steam's store, and searches go there too. The Discord status is sent only to the Discord app on your PC, which shows it to other people. The connection test sends pings to your router, Cloudflare and Google. The log stays on your PC, in `%LOCALAPPDATA%\Nightsweep`.
 
@@ -87,7 +91,7 @@ To change what Clean-up can clear, start with the `kSpots` table in [`src/core/c
 
 ## Publish a new version
 
-Update `docs/release-notes.md` and the version in `res/app.rc`, `CMakeLists.txt` and `src/core/util.h`, then push a tag such as `v1.8.1`. GitHub builds the app, runs the tests and publishes the release.
+Update `docs/release-notes.md` and the version in `res/app.rc`, `CMakeLists.txt` and `src/core/util.h`, then push a tag such as `v1.9.1`. GitHub builds the app, runs the tests and publishes the release.
 
 ## Licence
 

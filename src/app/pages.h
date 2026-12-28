@@ -7,6 +7,7 @@
 inline const char* const iHome = "\xEE\xA0\x8F";
 inline const char* const iClean = "\xEE\xAA\x99";
 inline const char* const iDisk = "\xEE\xB6\xA2";
+inline const char* const iUsb = "\xEE\xA2\x8E";
 inline const char* const iGame = "\xEE\x9F\xBC";
 inline const char* const iPower = "\xEE\x9F\xA8";
 inline const char* const iBoost = "\xEE\xB1\x8A";
@@ -46,6 +47,7 @@ void Logs(App& a);
 void Upgrades(App& a);
 void Debloat(App& a);
 void Misc(App& a);
+void Usb(App& a);
 void AskUninstall(App& a, const Program& p);  // asks, then opens the program's own uninstaller
 void AskRemoveEdge(App& a);
 void AskRemove(App& a);  // asks before removing the ticked built-in apps

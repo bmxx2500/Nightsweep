@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Nightsweep VERSION 1.8.0 LANGUAGES CXX RC)
+project(Nightsweep VERSION 1.9.0 LANGUAGES CXX RC)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")   # one exe, no extra installs
@@ -27,10 +27,11 @@ add_library(core STATIC
   src/core/laptop.cpp
   src/core/misc.cpp
   src/core/tools.cpp
-  src/core/discord.cpp)
+  src/core/discord.cpp
+  src/core/usb.cpp)
 target_include_directories(core PUBLIC src/core)
 target_compile_options(core PRIVATE /W4)
-target_link_libraries(core PUBLIC shell32 ole32 advapi32 user32 powrprof bcrypt shlwapi dxgi windowsapp iphlpapi)
+target_link_libraries(core PUBLIC shell32 ole32 advapi32 user32 powrprof bcrypt shlwapi dxgi windowsapp iphlpapi wbemuuid oleaut32)
 
 add_library(wallpaper STATIC
   src/wallpaper/painter.cpp
@@ -51,6 +52,7 @@ add_executable(Nightsweep WIN32
   src/app/pages/page_overview.cpp
   src/app/pages/page_cleanup.cpp
   src/app/pages/page_storage.cpp
+  src/app/pages/page_usb.cpp
   src/app/pages/page_games.cpp
   src/app/pages/page_startup.cpp
   src/app/pages/page_boost.cpp

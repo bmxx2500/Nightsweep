@@ -11,6 +11,8 @@
 #include "storage.h"
 #include "sysinfo.h"
 #include "tweaks.h"
+#include "usb.h"
+#include <map>
 #include <mutex>
 #include <thread>
 
@@ -24,6 +26,25 @@ struct Confirm {
     std::string whyTitle = "Why it's important";
     std::string others;  // a third button
     std::function<void()> other;
+};
+
+struct UsbPage {
+    struct Notes {  // what the last job on a drive found
+        std::string threats, errors, backup;
+        bool broken = false;
+    };
+
+    std::vector<UsbDrive> drives;
+    bool done = false, stoppable = false, pretend = false;  // pretend: made-up drives, for pictures
+    std::wstring chosen, formatFor;
+    std::map<std::wstring, UsbHealth> health;  // by the drive's permanent name
+    std::map<std::wstring, UsbJunk> junk;
+    std::map<std::wstring, Notes> notes;
+    bool bin = false, check = true, full = false, sure = false;
+    int format = 0;
+    char name[33]{};
+    std::atomic<bool> looking = false;
+    std::jthread look;
 };
 
 struct App {
@@ -72,6 +93,7 @@ struct App {
     bool admin = false;
     bool gameMode = false;  // laptop game mode
     bool stayAwake = false;
+    UsbPage usb;
 
     void Init(HWND h);
     void Start(std::string name, std::function<void(std::stop_token)> f);

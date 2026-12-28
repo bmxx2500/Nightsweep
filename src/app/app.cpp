@@ -190,12 +190,12 @@ void App::Draw() {
         const char *g, *n;
     };
 
-    static const N nav[] = {{0, iHome, "Overview"}, {6, iInfo, "System info"}, {1, iClean, "Clean-up"},
-                            {9, iBin, "Debloat"},   {2, iDisk, "Storage"},     {3, iGame, "Games and apps"},
-                            {4, iPower, "Startup"}, {5, iBoost, "Boost"},      {8, iCart, "Upgrades"},
-                            {10, iMisc, "Misc"},    {7, iLog, "Logs"}};
+    static const N nav[] = {{0, iHome, "Overview"},       {6, iInfo, "System info"}, {1, iClean, "Clean-up"},
+                            {9, iBin, "Debloat"},         {2, iDisk, "Storage"},     {11, iUsb, "USB drives"},
+                            {3, iGame, "Games and apps"}, {4, iPower, "Startup"},    {5, iBoost, "Boost"},
+                            {8, iCart, "Upgrades"},       {10, iMisc, "Misc"},       {7, iLog, "Logs"}};
     auto js = Bytes(JunkSize(*this, false));
-    static int tabs[11];
+    static int tabs[12];
     for (auto& i : nav)
         if (NavItem(i.g, i.n, page == i.p, i.p == 1 && junkDone ? js.c_str() : nullptr) && page != i.p) {
             tabs[page] = tab;
@@ -259,6 +259,9 @@ void App::Draw() {
             break;
         case 10:
             Misc(*this);
+            break;
+        case 11:
+            Usb(*this);
             break;
         case 8:
             Upgrades(*this);

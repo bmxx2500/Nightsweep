@@ -37,7 +37,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
-      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;d3d11.lib;d3dcompiler.lib;windowscodecs.lib;mfuuid.lib;winhttp.lib;iphlpapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;d3d11.lib;d3dcompiler.lib;windowscodecs.lib;mfuuid.lib;winhttp.lib;iphlpapi.lib;wbemuuid.lib;oleaut32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
@@ -54,7 +54,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
-      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;d3d11.lib;d3dcompiler.lib;windowscodecs.lib;mfuuid.lib;winhttp.lib;iphlpapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>shell32.lib;ole32.lib;advapi32.lib;user32.lib;powrprof.lib;bcrypt.lib;shlwapi.lib;dxgi.lib;windowsapp.lib;d3d11.lib;d3dcompiler.lib;windowscodecs.lib;mfuuid.lib;winhttp.lib;iphlpapi.lib;wbemuuid.lib;oleaut32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -74,6 +74,7 @@
     <ClCompile Include="..\src\core\misc.cpp"></ClCompile>
     <ClCompile Include="..\src\core\tools.cpp"></ClCompile>
     <ClCompile Include="..\src\core\discord.cpp"></ClCompile>
+    <ClCompile Include="..\src\core\usb.cpp"></ClCompile>
     <ClCompile Include="..\src\wallpaper\painter.cpp"></ClCompile>
     <ClCompile Include="..\src\wallpaper\media.cpp"></ClCompile>
     <ClCompile Include="..\src\wallpaper\library.cpp"></ClCompile>
@@ -97,6 +98,7 @@
     <ClInclude Include="..\src\core\misc.h" />
     <ClInclude Include="..\src\core\tools.h" />
     <ClInclude Include="..\src\core\discord.h" />
+    <ClInclude Include="..\src\core\usb.h" />
     <ClInclude Include="..\src\wallpaper\painter.h" />
     <ClInclude Include="..\src\wallpaper\media.h" />
     <ClInclude Include="..\src\wallpaper\library.h" />

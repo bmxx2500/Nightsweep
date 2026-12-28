@@ -203,14 +203,14 @@ bool Check(const char* id, bool* v) {
 }
 
 bool NavItem(const char* g, const char* label, bool active, const char* badge) {
-    ImVec2 p = ImGui::GetCursorScreenPos(), sz(ImGui::GetContentRegionAvail().x, 44 * S);
+    ImVec2 p = ImGui::GetCursorScreenPos(), sz(ImGui::GetContentRegionAvail().x, 40 * S);
     bool hit = ImGui::InvisibleButton(label, sz, ImGuiButtonFlags_EnableNav);
     float h = Ease(ImGui::GetItemID(), ImGui::IsItemHovered() ? 1.f : 0.f, 18),
           a = Ease(ImGui::GetItemID() + 1, active ? 1.f : 0.f);
     auto* d = ImGui::GetWindowDrawList();
     d->AddRectFilled(p, {p.x + sz.x, p.y + sz.y}, Mix(Mix(kSide, kUp, h), Hex(0x2C1A58), a), 9 * S);
     ImU32 fg = Mix(Mix(kMuted, kText, h), kText, a);
-    d->AddText(icon, 18 * S, {p.x + 14 * S, p.y + 13 * S}, Mix(fg, kLilac, a), g);
+    d->AddText(icon, 18 * S, {p.x + 14 * S, p.y + 11 * S}, Mix(fg, kLilac, a), g);
     d->AddText(active ? bold : body, 17 * S, {p.x + 46 * S, p.y + (sz.y - 17 * S * 1.33f) / 2}, fg, label);
     if (badge) {
         float w = body->CalcTextSizeA(14 * S, FLT_MAX, 0, badge).x;

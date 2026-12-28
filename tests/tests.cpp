@@ -18,6 +18,7 @@
 #include "storage.h"
 #include "sysinfo.h"
 #include "tweaks.h"
+#include "usb.h"
 #include "wallpaper.h"
 #include <unknwn.h>
 #include <winrt/Windows.ApplicationModel.h>
@@ -444,6 +445,147 @@ static std::wstring DummyApp(const fs::path& dir) {
         }
     }).join();
     return family;
+}
+
+// USB drives. The real ones are only ever looked at. On GitHub's machines a dummy disk is made, checked and formatted.
+static void Usb(const fs::path& T) {
+    std::stop_token st;
+    auto drives = UsbDrives();
+    wchar_t win[MAX_PATH]{};
+    GetWindowsDirectoryW(win, MAX_PATH);
+    bool safe = true;
+    for (auto& d : drives) safe &= d.root[0] != win[0];
+    OK("never lists Windows' own drive", safe);
+    UsbDrive c{std::wstring(win, 3), "Windows", "NTFS"};
+    c.volume = L"x";
+    OK("knows Windows' drive is in use", !InUse(c).empty());
+    FormatPlan plan{c};
+    OK("won't format Windows' drive", !FormatTrouble(plan).empty() && !FormatDrive(plan, st).empty());
+    OK("won't repair or defragment it either", !RepairErrors(c, st) && !Defragment(c, st) && !SameAgain(c));
+    for (auto& d : drives) {
+        OK("recognises a drive again", SameAgain(d).has_value());
+        auto other = d;
+        other.serial += "x";
+        OK("notices a swapped drive", !SameAgain(other));
+    }
+    UsbDrive e{L"Q:\\", "Stick", "exFAT"};
+    e.volume = L"v";
+    e.total = 64ull << 30;
+    auto says = [&](FormatPlan p, const char* part) { return FormatTrouble(p).find(part) != std::string::npos; };
+    OK("explains why FAT32 won't fit", says({e, "FAT32", ""}, "32 GB"));
+    OK("refuses a long name", says({e, "exFAT", "twelve chars"}, "11 letters"));
+    OK("refuses a name that could change the command", says({e, "NTFS", "a\" /Q"}, "letters, numbers"));
+    OK("refuses an odd format", says({e, "x /P:9", ""}, "Choose a format"));
+    auto lock = e;
+    lock.locked = true;
+    OK("notices write protection", says({lock}, "write protected"));
+    e.media = UsbKind::Flash;
+    OK("won't wear out a USB stick by defragmenting", !WhyNoDefrag(e).empty());
+    e.media = UsbKind::HardDisk;
+    OK("can't defragment exFAT", !WhyNoDefrag(e).empty());
+    e.format = "NTFS";
+    OK("can defragment a hard drive", WhyNoDefrag(e).empty());
+
+    fs::path D = T / "usb", B = T / "usb backups";
+    fs::create_directories(B);
+    Put(D / "photo.jpg", std::string(3 << 20, 'p'));
+    Put(D / "._photo.jpg", "icon");
+    Put(D / "._alone.jpg", "no real file beside it");
+    Put(D / "Thumbs.db", "thumbs");
+    Put(D / "my Thumbs.db notes.txt", "mine");
+    Put(D / "deep/er/.DS_Store", "mac");
+    Put(D / "deep/er/empty.txt", "");
+    Put(D / ".Trashes/501/old.doc", "deleted on a Mac");
+    Put(D / ".Spotlight-V100/index", "index");
+    std::wstring root = D.wstring() + L"\\";
+    UsbDrive d{root, "My: stick?", "exFAT"};
+    d.total = 100 << 20;
+    d.free = 90 << 20;
+    Progress prog;
+    auto b = BackupDrive(d, B.wstring(), true, st, prog);
+    OK("backs up every file", b.Whole() && b.files == 9 && prog.files == 9 && prog.bytes == b.bytes);
+    OK("backup is identical", fs::file_size(b.folder + L"\\photo.jpg") == 3 << 20 &&
+                                  fs::exists(b.folder + L"\\deep\\er\\empty.txt") &&
+                                  fs::path(b.folder).filename().wstring().starts_with(L"My stick backup "));
+    OK("won't back a drive up onto itself", !BackupDrive(d, root + L"deep", true, st, prog).error.empty());
+    OK("won't back up to nowhere", !BackupDrive(d, (T / "none").wstring(), true, st, prog).error.empty());
+    auto huge = d;
+    huge.total = 1ull << 60;
+    OK("checks there's space", BackupDrive(huge, B.wstring(), true, st, prog).error.find("space") != std::string::npos);
+    {
+        HANDLE h = CreateFileW((D / "photo.jpg").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        Sleep(1100);  // the folder is named to the second
+        auto part = BackupDrive(d, B.wstring(), true, st, prog);
+        CloseHandle(h);
+        OK("owns up to a file it couldn't copy", !part.Whole() && part.failed == 1 && part.files == 8 &&
+                                                     part.problems.size() == 1 && part.folder != b.folder);
+        std::stop_source stop;
+        stop.request_stop();
+        Sleep(1100);
+        OK("a stopped backup isn't called whole", !BackupDrive(d, B.wstring(), true, stop.get_token(), prog).Whole());
+    }
+    auto t = TestReading(root, st, 3);
+    OK("reads files to test them", t.files == 1 && !t.failed && t.bytes == 3 << 20);
+    auto j = FindUsbJunk(root, st);
+    OK("finds only leftovers", j.files.size() == 4 && j.binned.size() == 1);
+    auto outside = j;
+    outside.files = {{(T / "precious/photo.jpg").wstring(), 1}, {root + L"..\\precious\\photo.jpg", 1}};
+    outside.binned.clear();
+    OK("never cleans outside the drive",
+       !CleanUsb(root, outside, false, st).deleted && fs::exists(T / "precious/photo.jpg"));
+    auto r = CleanUsb(root, j, false, st);
+    OK("clears the leftovers", r.deleted == 4 && !r.skipped && !fs::exists(D / "Thumbs.db"));
+    OK("keeps your files", fs::exists(D / "photo.jpg") && fs::exists(D / "._alone.jpg") &&
+                               fs::exists(D / "my Thumbs.db notes.txt") && fs::exists(D / ".Trashes/501/old.doc"));
+    OK("empties a Mac's bin only when asked",
+       CleanUsb(root, j, true, st).deleted == 1 && !fs::exists(D / ".Trashes/501/old.doc"));
+
+    if (Env(L"GITHUB_ACTIONS") != L"true" || !IsAdmin()) return;  // only on a machine that is thrown away
+    auto disk = (T / "dummy.vhdx").wstring(), script = (T / "disk.txt").wstring();
+    auto part = [&](const std::string& s) {
+        Put(script, s);
+        return _wsystem((L"diskpart /s \"" + script + L"\" >nul").c_str()) == 0;
+    };
+    bool made =
+        part("create vdisk file=\"" + U8(disk) + "\" maximum=600 type=expandable\nselect vdisk file=\"" + U8(disk) +
+             "\"\nattach vdisk\ncreate partition primary\nformat fs=ntfs quick label=Dummy\nassign\n");
+    OK("makes a dummy disk", made);
+    UsbDrive v;
+    for (auto& x : UsbDrives(true))
+        if (x.pretend && x.label == "Dummy") v = x;
+    OK("sees the dummy disk", !v.root.empty() && v.format == "NTFS");
+    if (v.root.empty()) return;
+    OK("doesn't offer it as a USB drive", [&] {
+        for (auto& x : UsbDrives())
+            if (x.root == v.root) return false;
+        return true;
+    }());
+    Put(v.root + L"file.bin", std::string(8 << 20, 'x'));
+    auto h = CheckHealth(v, st);
+    OK("checks health: " + h.summary, h.verdict == UsbHealth::Good && h.facts.size() >= 3);
+    for (auto& [k, x] : h.facts) std::cout << "NOTE health " << k << ": " << x << "\n";
+    OK("checks for errors", ScanForErrors(v, st) == Scan::Clean);
+    OK("repairs", RepairErrors(v, st));
+    if (WhyNoDefrag(v).empty()) OK("defragments", Defragment(v, st));
+    auto wrong = v;
+    wrong.disk++;
+    OK("won't format a different disk",
+       !FormatDrive({wrong, "exFAT", "NEW"}, st).empty() && fs::exists(v.root + L"file.bin"));
+    auto now = SameAgain(v);
+    for (auto [fmt, name] : {std::pair{"exFAT", "NEW NAME"}, {"FAT32", ""}, {"NTFS", "Back again"}}) {
+        if (!now) break;
+        auto what = FormatDrive({*now, fmt, name}, st);
+        now.reset();
+        for (auto& x : UsbDrives(true))
+            if (x.root == v.root) now = x;
+        OK(std::string("formats as ") + fmt + " " + what, what.empty() && now && now->format == fmt &&
+                                                              !_stricmp(now->label.c_str(), name) &&
+                                                              !fs::exists(v.root + L"file.bin"));
+    }
+    std::cout << "NOTE formatted a dummy disk for real\n";
+    auto threats = ScanForThreats(v, st);
+    std::cout << "NOTE virus scan result " << (int)threats << "\n";
+    part("select vdisk file=\"" + U8(disk) + "\"\ndetach vdisk\n");
 }
 
 int wmain(int argc, wchar_t** argv) {
@@ -1019,6 +1161,7 @@ int wmain(int argc, wchar_t** argv) {
     RegCloseKey(fake);
     RegDeleteTreeW(HKEY_CURRENT_USER, sandbox.c_str());
 
+    Usb(T);
     Pictures(T);
     OK("sizes", Bytes(0) == "0 B" && Bytes(1536) == "1.50 KB" && Bytes(5ull << 30) == "5.00 GB" &&
                     Count(1234567) == "1,234,567");

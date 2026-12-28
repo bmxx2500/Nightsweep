@@ -242,13 +242,13 @@ std::wstring UserFolder(REFKNOWNFOLDERID id) {
     return s;
 }
 
-std::wstring PickFolder(HWND owner) {
+std::wstring PickFolder(HWND owner, const wchar_t* title) {
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     IFileOpenDialog* d = nullptr;
     std::wstring out;
     if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&d)))) {
         d->SetOptions(FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
-        d->SetTitle(L"Move files to");
+        d->SetTitle(title);
         IShellItem* i = nullptr;
         PWSTR p = nullptr;
         if (d->Show(owner) == S_OK && SUCCEEDED(d->GetResult(&i))) {

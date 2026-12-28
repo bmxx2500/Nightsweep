@@ -15,6 +15,7 @@
     <ClCompile Include="..\src\app\pages\page_overview.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="..\src\app\pages\page_cleanup.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="..\src\app\pages\page_storage.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="..\src\app\pages\page_usb.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="..\src\app\pages\page_games.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="..\src\app\pages\page_startup.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="..\src\app\pages\page_boost.cpp"><Filter>Pages</Filter></ClCompile>
@@ -39,6 +40,7 @@
     <ClCompile Include="..\src\core\misc.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\tools.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\core\discord.cpp"><Filter>Engine</Filter></ClCompile>
+    <ClCompile Include="..\src\core\usb.cpp"><Filter>Engine</Filter></ClCompile>
     <ClCompile Include="..\src\wallpaper\painter.cpp"><Filter>Wallpaper</Filter></ClCompile>
     <ClCompile Include="..\src\wallpaper\media.cpp"><Filter>Wallpaper</Filter></ClCompile>
     <ClCompile Include="..\src\wallpaper\library.cpp"><Filter>Wallpaper</Filter></ClCompile>
@@ -70,6 +72,7 @@
     <ClInclude Include="..\src\core\misc.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\tools.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\core\discord.h"><Filter>Engine</Filter></ClInclude>
+    <ClInclude Include="..\src\core\usb.h"><Filter>Engine</Filter></ClInclude>
     <ClInclude Include="..\src\wallpaper\painter.h"><Filter>Wallpaper</Filter></ClInclude>
     <ClInclude Include="..\src\wallpaper\media.h"><Filter>Wallpaper</Filter></ClInclude>
     <ClInclude Include="..\src\wallpaper\library.h"><Filter>Wallpaper</Filter></ClInclude>

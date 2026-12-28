@@ -238,6 +238,27 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR args, int show) {
             if (argv[i + 1][0] == L'1') AskRemove(app);
             if (argv[i + 1][0] == L'3') AskRemoveEdge(app);
         }
+        if (a == L"--usb") {  // made-up drives
+            UsbDrive u{L"E:\\", "Holiday photos", "exFAT", "SanDisk Ultra", 123ull << 30, 41ull << 30, 123ull << 30};
+            u.media = UsbKind::Flash;
+            u.volume = L"pretend 1";
+            UsbDrive v{L"F:\\", "Game library", "NTFS", "WD Elements", 1862ull << 30, 640ull << 30, 1862ull << 30};
+            v.media = UsbKind::HardDisk;
+            v.volume = L"pretend 2";
+            app.usb.drives = {u, v};
+            app.usb.done = app.usb.pretend = true;
+            app.usb.health[u.volume] = {UsbHealth::Good,
+                                        "No problems found.",
+                                        {{"Windows' own check", "Healthy"},
+                                         {"File system", "Fine"},
+                                         {"Speed with mixed files", "142 MB/s"},
+                                         {"Read test", "80 files read without a problem"}},
+                                        NowTicks()};
+            app.usb.junk[u.volume].binFiles = 12;
+            app.usb.junk[u.volume].binSize = 340 << 20;
+            app.usb.junk[u.volume].files = {{L"E:\\Thumbs.db", 2 << 20}};
+            app.usb.junk[u.volume].size = 2 << 20;
+        }
         if (a == L"--gamemode") app.gameMode = argv[i + 1][0] == L'1';  // only how it looks
         if (a == L"--desktop") app.rig.laptop = false;
         if (a == L"--log") app.history = History(argv[i + 1]);

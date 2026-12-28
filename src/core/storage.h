@@ -61,7 +61,7 @@ struct Shortcut {
 };
 
 std::vector<Shortcut> BrokenShortcuts(const std::vector<std::wstring>& dirs, std::stop_token st);
-std::wstring PickFolder(HWND owner);
+std::wstring PickFolder(HWND owner, const wchar_t* title = L"Move files to");
 enum class Pick { ToDelete, Game, Wallpaper };
 std::vector<std::wstring> PickFiles(HWND owner, Pick what = Pick::ToDelete);
 std::vector<std::wstring> MoveFiles(const std::vector<std::wstring>& files, const std::wstring& to, HWND owner);
